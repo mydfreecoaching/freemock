@@ -26,6 +26,16 @@ export default async function Faculty() {
             <label>கைபேசி எண்</label><input name="mobile" required inputMode="numeric" autoComplete="username" />
             <label>கடவுச்சொல்</label><input name="password" type="password" required autoComplete="current-password" />
           </Form>
+          <details className="small" style={{ margin: '10px 0' }}>
+            <summary><b>🔑 கடவுச்சொல் மறந்துவிட்டதா? / Forgot password?</b></summary>
+            <p className="muted" style={{ margin: '6px 0' }}>உங்கள் கைபேசி எண்ணையும் புதிய கடவுச்சொல்லையும் உள்ளிடவும். அலுவலகம் உங்களைத் தொடர்புகொண்டு உறுதிசெய்ததும் புதிய கடவுச்சொல் செயல்படும்; அதுவரை பழைய கடவுச்சொல் மட்டும் செயல்படும்.</p>
+            <Form action="/api/faculty/forgot" submit="கோரிக்கை அனுப்பு">
+              <label>பதிவு செய்த கைபேசி எண்</label><input name="mobile" required inputMode="numeric" pattern="[6-9][0-9]{9}" maxLength={10} />
+              <label>பெயர்</label><input name="name" required maxLength={80} placeholder="பதிவில் உள்ளபடி" />
+              <label>புதிய கடவுச்சொல் (6+ எழுத்துகள்)</label><input name="password" type="password" required minLength={6} autoComplete="new-password" />
+              <label>புதிய கடவுச்சொல் மீண்டும்</label><input name="password2" type="password" required minLength={6} autoComplete="new-password" />
+            </Form>
+          </details>
           <p className="small muted">கணக்கு இல்லையெனில் அருகில் உள்ள படிவத்தில் பதிவு செய்யவும். Admin ஒப்புதல் அளித்த பின் உள்நுழைந்து வினாக்களைப் பதிவேற்றலாம், வகுப்பு வருகையைப் பதிவிடலாம்.</p>
         </div>
         <div className="card" id="register">

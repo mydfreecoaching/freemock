@@ -19,6 +19,13 @@ export async function POST(req) {
     return Response.json({ message: ok ? 'ஒப்புதல் அளிக்கப்பட்டது – இனி உள்நுழையலாம்.' : 'நிராகரிக்கப்பட்டது.', reload: true });
   }
   if (b.action === 'toggle') { await sql`UPDATE faculty SET active = NOT active WHERE id=${Number(b.id)}`; return Response.json({ reload: true }); }
+  if (b.action === 'pw_approve' || b.action === 'pw_reject') {
+    // faculty 'forgot password' request: apply the password they chose, or drop the request
+    const [r] = await sql`DELETE FROM faculty_pw_requests WHERE faculty_id=${Number(b.id)} RETURNING pass_hash`;
+    if (!r) return Response.json({ error: 'கோரிக்கை இல்லை.' }, { status: 404 });
+    if (b.action === 'pw_approve') await sql`UPDATE faculty SET pass_hash=${r.pass_hash} WHERE id=${Number(b.id)}`;
+    return Response.json({ message: b.action === 'pw_approve' ? 'புதிய கடவுச்சொல் செயல்படுத்தப்பட்டது.' : 'கோரிக்கை நிராகரிக்கப்பட்டது.', reload: true });
+  }
   if (b.action === 'reset') {
     if (String(b.password || '').length < 6) return Response.json({ error: 'கடவுச்சொல் குறைந்தது 6 எழுத்துகள்.' }, { status: 400 });
     await sql`UPDATE faculty SET pass_hash=${hashPassword(b.password)} WHERE id=${Number(b.id)}`;

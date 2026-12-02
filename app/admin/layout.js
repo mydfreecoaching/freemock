@@ -11,7 +11,7 @@ export default async function AdminLayout({ children }) {
       (SELECT count(*) FROM submissions WHERE status='pending')::int "subPend",
       (SELECT count(*) FROM enquiries WHERE status='new')::int "newEnq",
       (SELECT count(*) FROM feedback WHERE status='pending')::int "fbPend",
-      (SELECT count(*) FROM faculty WHERE status='pending')::int "facPend",
+      ((SELECT count(*) FROM faculty WHERE status='pending') + (SELECT count(*) FROM faculty_pw_requests))::int "facPend",
       (SELECT count(*) FROM faculty_session_clashes WHERE NOT seen)::int "clashNew",
       (SELECT count(*) FROM class_feedback WHERE NOT seen)::int "cfNew",
       (SELECT count(*) FROM offline_scores WHERE status='pending')::int "offPend"`;
