@@ -9,6 +9,7 @@ export const dynamic = 'force-dynamic';
 export default async function AdminFaculty() {
   await ensureSchema();
   if (!(await isAdmin())) redirect('/admin');
+  const pwReq = await sql`SELECT r.faculty_id, r.typed_name, r.created_at, f.name, f.mobile, f.status FROM faculty_pw_requests r JOIN faculty f ON f.id=r.faculty_id ORDER BY r.created_at`;
   const all = await sql`SELECT f.*, (SELECT count(*) FROM submissions s WHERE s.faculty_id=f.id)::int n,
     (SELECT count(*) FROM submissions s WHERE s.faculty_id=f.id AND s.status='approved')::int ok,
     (SELECT count(*) FROM faculty_sessions c WHERE c.faculty_id=f.id)::int cls,
@@ -21,6 +22,21 @@ export default async function AdminFaculty() {
   return (
     <>
       <div className="card row" style={{ justifyContent: 'space-between' }}><h1 style={{ margin: 0 }}>ஆசிரியர்கள் / Faculty</h1><a className="btn" href="/api/admin/faculty/export">⬇ Excel (புகைப்படத்துடன்)</a></div>
+      {pwReq.length > 0 && <div className="card" style={{ borderColor: 'var(--warn)' }}>
+        <h2 style={{ marginTop: 0 }}>🔑 கடவுச்சொல் மாற்றக் கோரிக்கைகள் ({pwReq.length})</h2>
+        <p className="small muted">"கடவுச்சொல் மறந்துவிட்டது" என்று பயிற்றுநர் புதிய கடவுச்சொல்லைத் தேர்வு செய்துள்ளார். அவரது பதிவு செய்த கைபேசி எண்ணில் அழைத்து உறுதிசெய்த பின் "ஏற்கவும்" அழுத்தவும் – அப்போதுதான் புதிய கடவுச்சொல் செயல்படும்.</p>
+        <div className="tablewrap"><table className="small">
+          <thead><tr><th>பயிற்றுநர் (பதிவில்)</th><th>கோரிக்கையில் கொடுத்த பெயர்</th><th>கைபேசி</th><th>நேரம்</th><th></th></tr></thead>
+          <tbody>{pwReq.map((r) => (
+            <tr key={r.faculty_id}><td><b>{r.name}</b>{r.status !== 'approved' && <span className="muted"> ({r.status})</span>}</td>
+              <td>{r.typed_name || '—'}{r.typed_name && r.typed_name.toLowerCase().replace(/\s+/g, '') !== r.name.toLowerCase().replace(/\s+/g, '') && <span className="pill closed"> பெயர் வேறுபடுகிறது</span>}</td>
+              <td><a href={`tel:${r.mobile}`}>{r.mobile}</a></td><td>{fmt(r.created_at)}</td>
+              <td className="row" style={{ gap: 6 }}>
+                <Form action="/api/admin/faculty" submit="✔ ஏற்கவும்" confirm={`${r.name} – புதிய கடவுச்சொல்லைச் செயல்படுத்தவா? (கைபேசியில் உறுதிசெய்தீர்களா?)`} className="inline-form"><input type="hidden" name="action" value="pw_approve" /><input type="hidden" name="id" value={r.faculty_id} /></Form>
+                <Form action="/api/admin/faculty" submit="✖ நிராகரி" className="inline-form"><input type="hidden" name="action" value="pw_reject" /><input type="hidden" name="id" value={r.faculty_id} /></Form>
+              </td></tr>))}</tbody>
+        </table></div>
+      </div>}
       <div className="card">
         <h2 style={{ marginTop: 0 }}>பயிற்றுநர் விவரங்கள் ({list.length}){list.filter((f) => !f.photo_v || f.exp_years == null).length > 0 && <span className="small muted"> · விவரம் / புகைப்படம் இன்னும் தராதவர்கள்: {list.filter((f) => !f.photo_v || f.exp_years == null).length} (அடுத்த முறை உள்நுழையும்போது கேட்கப்படும்)</span>}</h2>
         <div className="tablewrap"><table className="small factable">
