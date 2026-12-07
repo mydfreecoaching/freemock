@@ -17,6 +17,8 @@ import G4Prompt from '@/components/G4Prompt';
 import G2HallPrompt from '@/components/G2HallPrompt';
 import StudyPrompt from '@/components/StudyPrompt';
 import CentralExamPrompt from '@/components/CentralExamPrompt';
+import CentralWa from '@/components/CentralWa';
+import { wantsCentralWa } from '@/lib/centralExams';
 import ClassSourcePrompt from '@/components/ClassSourcePrompt';
 import G4OfflinePrompt from '@/components/G4OfflinePrompt';
 import { g4OffAsking, G4_OFF_Q, G4_OFF_EN } from '@/lib/g4Offline';
@@ -109,7 +111,7 @@ export default async function Dashboard({ searchParams }) {
   return (
     <>
       {/* right after registering with a venue that has a WhatsApp group, show that first – no pop-up on top of it */}
-      {!(sp?.new && (guidanceGroups(me.guidance).length || venueGroup(me.coaching_venue))) && <NewTestsPopup items={popItems} force={!!(sp?.login || sp?.new)} />}
+      {!(sp?.new && (guidanceGroups(me.guidance).length || venueGroup(me.coaching_venue) || wantsCentralWa(me))) && <NewTestsPopup items={popItems} force={!!(sp?.login || sp?.new)} />}
       {prompt === 'district' && <OtherDistrictPrompt />}
       {prompt === 'hall' && <G2HallPrompt appNo={me.g2_app_no || ''} mandatory={hall === 'must'} />}
       {prompt === 'study' && <StudyPrompt />}
@@ -122,6 +124,7 @@ export default async function Dashboard({ searchParams }) {
       <RateClassCard sessions={me.coaching_venue ? await sessionsToRate(me.id) : []} />
       {attToday && <AttendanceCard venue={venueTitle(me.coaching_venue)} day={`${fmtDay(attToday)} (${dayName(attToday)})`} inAt={attMark?.in_at || null} outAt={attMark?.out_at || null} />}
       <GuidanceWa guidance={me.guidance} venue={me.coaching_venue} fresh={!!sp?.new} />
+      <CentralWa me={me} fresh={!!sp?.new} />
       <ExamNotices />
 
       <div className="hello row">
