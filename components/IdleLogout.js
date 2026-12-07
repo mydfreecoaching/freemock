@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 
 const IDLE_MS = 5 * 60 * 1000;   // logout after 5 minutes without activity
 const WARN_MS = 60 * 1000;       // warn during the last minute
-const PING_MS = 60 * 1000;       // tell the server about activity at most once a minute
+const PING_MS = 2 * 60 * 1000;   // tell the server about activity at most once every 2 minutes (server idle limit is 5 min)
 const EVENTS = ['mousemove', 'mousedown', 'keydown', 'touchstart', 'scroll', 'wheel'];
 
 const num = (k) => { try { return Number(localStorage.getItem(k)) || 0; } catch { return 0; } };

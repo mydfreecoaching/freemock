@@ -83,14 +83,8 @@ export default function LeaderboardPro({ exams, initial, admin = false }) {
     finally { if (id === reqId.current) setLoading(false); }
   }, [query]);
 
-  // first paint uses the server-rendered view; afterwards refresh every 30 s while the page is visible
+  // first paint uses the server-rendered view; afterwards it reloads only when the Refresh button is pressed (no polling – saves server usage)
   useEffect(() => { if (!initial) load(); else setAt(new Date(initial.at).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', second: '2-digit' })); }, []); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => {
-    const t = setInterval(() => { if (document.visibilityState === 'visible') load({ quiet: true }); }, 30000);
-    const v = () => { if (document.visibilityState === 'visible') load({ quiet: true }); };
-    document.addEventListener('visibilitychange', v);
-    return () => { clearInterval(t); document.removeEventListener('visibilitychange', v); };
-  }, [load]);
 
   const change = (patch) => {
     const c = patch.code ?? code, m = patch.mode ?? mode, s = patch.sel ?? sel;
@@ -128,7 +122,10 @@ export default function LeaderboardPro({ exams, initial, admin = false }) {
       <div className="lbx-head">
         <div>
           <h2>🏅 தரவரிசை <span className="lbx-en">Leaderboard</span></h2>
-          <div className="small lbx-live"><span className="live-dot" /> தானாகப் புதுப்பிக்கப்படுகிறது · Live{at && <> · {at}</>}{loading && <> · ஏற்றுகிறது…</>}</div>
+          <div className="small lbx-live row" style={{ gap: 8, alignItems: 'center' }}>
+            <button type="button" className="btn alt" style={{ padding: '4px 10px' }} onClick={() => load({ quiet: true })} disabled={loading}>{loading ? 'ஏற்றுகிறது…' : '🔄 புதுப்பி / Refresh'}</button>
+            {at && <span className="muted">{at}-க்கான தரவரிசை</span>}
+          </div>
         </div>
         {exams.length > 1 && <select className="lb-select" value={code} onChange={(e) => change({ code: e.target.value, sel: {} })} aria-label="தேர்வு / Exam">
           {exams.map((e) => <option key={e.code} value={e.code}>{e.name}</option>)}

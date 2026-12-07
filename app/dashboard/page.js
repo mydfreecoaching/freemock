@@ -68,7 +68,7 @@ export default async function Dashboard({ searchParams }) {
 
   // overall leaderboard of each exam the student has written a test in (cached 1 min – same list for everyone)
   const doneKinds = [...new Set(lists.done.map((t) => t.kind))];
-  const boards = (await Promise.all(doneKinds.map(async (k) => ({ code: k, name: EX[k]?.name || k, ...(await memo(`comb:${k}`, 60000, () => combinedRanking(k))) }))))
+  const boards = (await Promise.all(doneKinds.map(async (k) => ({ code: k, name: EX[k]?.name || k, ...(await memo(`comb:${k}`, 180000, () => combinedRanking(k))) }))))
     .filter((b) => b.rows.length);
 
   // pop-up: ongoing tests the student has not yet submitted
