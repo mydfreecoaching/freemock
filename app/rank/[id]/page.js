@@ -22,7 +22,7 @@ export default async function Rank({ params, searchParams }) {
   return (
     <div className="card">
       <div className="row" style={{ justifyContent: 'space-between' }}><h1 style={{ margin: 0 }}>{t.title} – தரவரிசை</h1><span className="row">{adm && <a className="btn" href={`/admin/test/${id}/ranklist${d ? `?d=${encodeURIComponent(d)}` : ''}`}>📄 PDF</a>}<a className="btn alt" href={adm ? `/admin/test/${id}` : '/dashboard'}>திரும்பு</a></span></div>
-      {live && <><AutoRefresh sec={60} /><div className="okmsg"><span className="live-dot" /> <b>நேரலைத் தரவரிசை</b> – தேர்வு {fmt(t.end_at)} வரை நடைபெறுகிறது. மாணவர்கள் எழுத எழுத தரவரிசை மாறும் (ஒவ்வொரு நிமிடமும் தானாகப் புதுப்பிக்கப்படும்). இதுவரை எழுதியோர்: <b>{rows.length}</b><div className="small">Live ranking — updates every minute as more students submit.</div></div></>}
+      {live && <><div className="okmsg"><span className="live-dot" /> <b>நேரலைத் தரவரிசை</b> – தேர்வு {fmt(t.end_at)} வரை நடைபெறுகிறது. மாணவர்கள் எழுத எழுத தரவரிசை மாறும் (புதிய தரவரிசைக்கு 🔄 புதுப்பி பொத்தானை அழுத்தவும்). இதுவரை எழுதியோர்: <b>{rows.length}</b><div className="small">Live ranking — press Refresh to see the latest.</div></div><AutoRefresh /></>}
       <form className="row" style={{ margin: '10px 0' }} method="get">
         <select name="d" defaultValue={d || ''} style={{ width: 'auto', minWidth: 220 }}>
           <option value="">அனைத்து மாவட்டங்களும் / All districts</option>

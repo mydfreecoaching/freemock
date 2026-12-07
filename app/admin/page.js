@@ -58,7 +58,7 @@ export default async function Admin() {
   );
   return (
     <>
-      <AutoRefresh sec={60} />
+      
       <div className="hstats">
         <Stat n={studs.length} l="பதிவு செய்த தேர்வர்கள்" />
         <Stat n={tot('today')} l="இன்று பதிவு" />
@@ -81,7 +81,7 @@ export default async function Admin() {
       <div className="card"><h2 style={{ marginTop: 0 }}>📝 தேர்வு வாரியாக / Tests by exam</h2><T rows={byExam} head="தேர்வு" /></div>
       <div className="card"><h2 style={{ marginTop: 0 }}>வகை வாரியாக / By type</h2><T rows={byType} head="வகை" /></div>
       <div className="card"><h2 style={{ marginTop: 0 }}>பாட வாரியாக / By subject</h2><T rows={bySubj} head="பாடம்" /></div>
-      <p className="small muted">இந்தப் பக்கம் ஒவ்வொரு நிமிடமும் தானாகப் புதுப்பிக்கப்படும்.</p>
+      <AutoRefresh />
     </>
   );
 }
