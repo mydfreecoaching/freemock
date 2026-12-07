@@ -10,5 +10,5 @@ export async function POST(req) {
   const f = cxFields(await req.json().catch(() => ({})));
   if (f.error) return Response.json({ error: f.error }, { status: 400 });
   await saveCx(sql, sid, f.values);
-  return Response.json({ ok: true });
+  return Response.json({ ok: true, reload: f.values.cx_interest });
 }
