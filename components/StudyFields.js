@@ -19,8 +19,8 @@ export default function StudyFields({ note = '', exams = [], examOther = '' }) {
         </div>
       </details>
       {ex.includes('OTHER') && <input name="study_exam_other" required maxLength={200} defaultValue={examOther} placeholder="பிற தேர்வுகளின் பெயர் / Name of other exams" />}
-      <label>எவ்வாறு படித்துக்கொண்டிருக்கிறீர்கள்? (முந்தைய அனுபவங்கள் உட்பட) / How are you preparing, incl. earlier experience <span className="req">*</span></label>
-      <textarea name="study_note" required minLength={10} maxLength={1000} rows={4} defaultValue={note}
+      <label>எவ்வாறு படித்துக்கொண்டிருக்கிறீர்கள்? (முந்தைய அனுபவங்கள் உட்பட) / How are you preparing, incl. earlier experience <span className="small muted">(விருப்பம் / optional)</span></label>
+      <textarea name="study_note" maxLength={1000} rows={4} defaultValue={note}
         placeholder="எ.கா. தினமும் 4 மணி நேரம் நூலகத்தில் பாடநூல்கள் படிக்கிறேன்; 2024 குரூப் 4 எழுதி 150 மதிப்பெண் பெற்றேன்; இணையவழி வகுப்புகள் பார்க்கிறேன்…" />
     </div>
   );
