@@ -18,7 +18,6 @@ import G2HallPrompt from '@/components/G2HallPrompt';
 import StudyPrompt from '@/components/StudyPrompt';
 import CentralExamPrompt from '@/components/CentralExamPrompt';
 import CentralWa from '@/components/CentralWa';
-import { wantsCentralWa } from '@/lib/centralExams';
 import ClassSourcePrompt from '@/components/ClassSourcePrompt';
 import G4OfflinePrompt from '@/components/G4OfflinePrompt';
 import { g4OffAsking, G4_OFF_Q, G4_OFF_EN } from '@/lib/g4Offline';
@@ -29,11 +28,9 @@ import { G4, g4ApplyOpen, g4AppNoAsking, g4Pending, g4SkipsLeft } from '@/lib/ve
 import { openEnded, fmt, fmtDate, testStatus } from '@/lib/util';
 import { getExams, examMap } from '@/lib/exams';
 import { studentTests } from '@/lib/student';
-import NewTestsPopup from '@/components/NewTestsPopup';
 import TestCard from '@/components/TestCard';
 import GuidanceWa from '@/components/GuidanceWa';
 import ExamNotices from '@/components/ExamNotices';
-import { guidanceGroups, venueGroup } from '@/lib/venues';
 export const dynamic = 'force-dynamic';
 
 const TABS = [
@@ -71,10 +68,6 @@ export default async function Dashboard({ searchParams }) {
   const boards = (await Promise.all(doneKinds.map(async (k) => ({ code: k, name: EX[k]?.name || k, ...(await memo(`comb:${k}`, 180000, () => combinedRanking(k))) }))))
     .filter((b) => b.rows.length);
 
-  // pop-up: ongoing tests the student has not yet submitted
-  const popItems = lists.open.filter((t) => !byTest[t.id]?.submitted_at)
-    .map((t) => ({ id: t.id, title: t.title, status: 'open', href: `/test/${t.id}`, label: EX[t.kind].name, when: openEnded(t) ? 'எப்போது வேண்டுமானாலும் எழுதலாம்' : `${fmt(t.end_at)} வரை எழுதலாம்` }));
-
   // the test to write now: earliest-closing open test not yet submitted, else the next upcoming one
   const todo = lists.open.filter((t) => !byTest[t.id]?.submitted_at);
   const next = todo[0] || null;
@@ -90,7 +83,7 @@ export default async function Dashboard({ searchParams }) {
   const dc = PREFIX[me.district];
   const needClass = (dc === 'TVR' || dc === 'MYD') && !me.class_info_at && (!me.coaching_venue || me.coaching_venue === 'TVC0' || me.coaching_venue === 'MYD_MOCK');
   const hall = hallPrompt(me);
-  const prompt = dc === 'OTH' && !me.district_other ? 'district' : hall ? 'hall' : !me.study_place || !me.study_exams?.length ? 'study'
+  const prompt = dc === 'OTH' && !me.district_other ? 'district' : hall ? 'hall' : !me.study_exams?.length || !me.study_note ? 'study'
     : !me.cx_at ? 'cx'
     : (dc === 'TVR' || dc === 'MYD') && attendsClass(me.coaching_venue) && !me.class_source?.length ? 'source'
     : needClass && !sp?.new ? 'class'
@@ -111,7 +104,6 @@ export default async function Dashboard({ searchParams }) {
   return (
     <>
       {/* right after registering with a venue that has a WhatsApp group, show that first – no pop-up on top of it */}
-      {!(sp?.new && (guidanceGroups(me.guidance).length || venueGroup(me.coaching_venue) || wantsCentralWa(me))) && <NewTestsPopup items={popItems} force={!!(sp?.login || sp?.new)} />}
       {prompt === 'district' && <OtherDistrictPrompt />}
       {prompt === 'hall' && <G2HallPrompt appNo={me.g2_app_no || ''} mandatory={hall === 'must'} />}
       {prompt === 'study' && <StudyPrompt />}
