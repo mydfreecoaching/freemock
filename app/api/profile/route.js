@@ -44,7 +44,7 @@ export async function POST(req) {
   if (ph) await savePhoto(sid, ph);
   await sql`UPDATE students SET coaching_venue=${vf.values.coaching_venue}, guidance=${sql.json(vf.values.guidance)}, guidance_at=COALESCE(${vf.values.answered ? new Date() : null}, guidance_at),
     g2_applied=${g2.values.g2_applied}, g2_app_no=${g2.values.g2_app_no}, g2_hall_ticket=${g2.values.g2_hall_ticket},
-    g2_ht_deferred_at=${g2.deferHall ? new Date() : null}, study_place=${sf.values.study_place}, study_note=${sf.values.study_note}, study_exams=${sf.values.study_exams}, study_exam_other=${sf.values.study_exam_other} WHERE id=${sid}`;
+    g2_ht_deferred_at=${g2.deferHall ? new Date() : null}, study_place=COALESCE(${sf.values.study_place}, study_place), study_note=${sf.values.study_note}, study_exams=${sf.values.study_exams}, study_exam_other=${sf.values.study_exam_other} WHERE id=${sid}`;
   await saveCx(sql, sid, cx.values);
   if (go.value !== undefined) await sql`UPDATE students SET g4_offline=${go.value}, g4_offline_at=now() WHERE id=${sid}`;
   if (cs.values) await sql`UPDATE students SET class_source=${cs.values.class_source}, class_source_other=${cs.values.class_source_other} WHERE id=${sid}`;
