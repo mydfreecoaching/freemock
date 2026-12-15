@@ -83,7 +83,7 @@ export default async function Dashboard({ searchParams }) {
   const dc = PREFIX[me.district];
   const needClass = (dc === 'TVR' || dc === 'MYD') && !me.class_info_at && (!me.coaching_venue || me.coaching_venue === 'TVC0' || me.coaching_venue === 'MYD_MOCK');
   const hall = hallPrompt(me);
-  const prompt = dc === 'OTH' && !me.district_other ? 'district' : hall ? 'hall' : !me.study_exams?.length || !me.study_note ? 'study'
+  const prompt = dc === 'OTH' && !me.district_other ? 'district' : hall ? 'hall' : !me.study_exams?.length ? 'study'
     : !me.cx_at ? 'cx'
     : (dc === 'TVR' || dc === 'MYD') && attendsClass(me.coaching_venue) && !me.class_source?.length ? 'source'
     : needClass && !sp?.new ? 'class'
