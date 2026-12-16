@@ -1,6 +1,8 @@
 'use client';
 import { useState } from 'react';
 import ClassSourceFields from './ClassSourceFields';
+import CentralExamFields from './CentralExamFields';
+import { cxAsked } from '@/lib/centralExams';
 import G4OfflineField from './G4OfflineField';
 import { g4mAsking } from '@/lib/g4Offline';
 import { attendsClass } from '@/lib/classSource';
@@ -10,7 +12,7 @@ import { venueOptions, upcomingGuidance, GUIDANCE_TIME, TVR_START, TVR_MODES, tv
  * District select (optional) + "free coaching venue" for that district.
  * Mayiladuthurai: choose DECGC (Mon–Fri 10–4:30) or Collectorate (Mon–Fri 4:30–6, Sat–Sun 10:30–5:30); Thiruvarur: DECGC + guidance programme venues.
  */
-export default function DistrictVenue({ districts = null, firstCount = 0, fixed = null, venue = '', guidance = [], source = [], sourceOther = '', g4off = null, g4centre = '' }) {
+export default function DistrictVenue({ districts = null, firstCount = 0, fixed = null, venue = '', guidance = [], source = [], sourceOther = '', g4off = null, g4centre = '', cx = false }) {
   const [code, setCode] = useState(fixed?.code || '');
   const opts = venueOptions(code);
   const [pick, setPick] = useState(venue || '');
@@ -78,6 +80,7 @@ export default function DistrictVenue({ districts = null, firstCount = 0, fixed 
           )}
         </div>
       )}
+      {cx && cxAsked(code) && <CentralExamFields district={code} />}
     </>
   );
 }
