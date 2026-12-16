@@ -20,7 +20,7 @@ import CentralExamPrompt from '@/components/CentralExamPrompt';
 import CentralWa from '@/components/CentralWa';
 import ClassSourcePrompt from '@/components/ClassSourcePrompt';
 import G4OfflinePrompt from '@/components/G4OfflinePrompt';
-import { g4OffAsking, G4_OFF_Q, G4_OFF_EN } from '@/lib/g4Offline';
+import { g4mAsking, g4mPending, G4M_LABEL, G4M_DATES, G4M_TIME } from '@/lib/g4Offline';
 import { attendsClass } from '@/lib/classSource';
 import { hallPrompt } from '@/lib/profile';
 import OtherDistrictPrompt from '@/components/OtherDistrictPrompt';
@@ -83,11 +83,12 @@ export default async function Dashboard({ searchParams }) {
   const dc = PREFIX[me.district];
   const needClass = (dc === 'TVR' || dc === 'MYD') && !me.class_info_at && (!me.coaching_venue || me.coaching_venue === 'TVC0' || me.coaching_venue === 'MYD_MOCK');
   const hall = hallPrompt(me);
-  const prompt = dc === 'OTH' && !me.district_other ? 'district' : hall ? 'hall' : !me.study_exams?.length ? 'study'
+  const prompt = dc === 'OTH' && !me.district_other ? 'district' : hall ? 'hall'
+    : (dc === 'TVR' || dc === 'MYD') && g4mAsking() && g4mPending(me) && !sp?.new ? 'g4off'
+    : !me.study_exams?.length ? 'study'
     : !me.cx_at ? 'cx'
     : (dc === 'TVR' || dc === 'MYD') && attendsClass(me.coaching_venue) && !me.class_source?.length ? 'source'
     : needClass && !sp?.new ? 'class'
-    : (dc === 'TVR' || dc === 'MYD') && me.g4_offline == null && g4OffAsking() ? 'g4off'
     : g4AppNoAsking() && g4Pending(me) && !sp?.new ? 'g4' : null;
   const [{ enqNew }] = await sql`SELECT count(*)::int "enqNew" FROM enquiries WHERE student_id=${sid} AND reply IS NOT NULL AND NOT reply_seen`;
   const [{ cfNew }] = await sql`SELECT count(*)::int "cfNew" FROM class_feedback WHERE student_id=${sid} AND reply IS NOT NULL AND NOT reply_seen`;
@@ -110,12 +111,18 @@ export default async function Dashboard({ searchParams }) {
       {prompt === 'cx' && <CentralExamPrompt v={{ cx_interest: me.cx_interest, cx_exams: me.cx_exams, cx_apps: me.cx_apps, cx_none: me.cx_none }} district={dc} />}
       {prompt === 'source' && <ClassSourcePrompt venue={venueTitle(me.coaching_venue)} />}
       {prompt === 'class' && <ClassInfoPrompt district={me.district} venues={attVenues(PREFIX[me.district])} />}
-      {prompt === 'g4off' && <G4OfflinePrompt q={G4_OFF_Q} en={G4_OFF_EN} district={me.district} />}
+      {prompt === 'g4off' && <G4OfflinePrompt district={me.district} code={dc} value={me.g4_offline ?? null} centre={me.g4_off_centre || ''} />}
       {prompt === 'g4' && <G4Prompt force={!!sp?.login} examDate={G4.examDate} applied={me.g4_applied} skipsLeft={g4SkipsLeft(me)} />}
       {sp?.new && <div className="okmsg">பதிவு வெற்றி! உங்கள் பதிவு எண்: <b>{sp.new}</b> — இதைக் குறித்து வைத்துக்கொள்ளவும்.</div>}
       <RateClassCard sessions={me.coaching_venue ? await sessionsToRate(me.id) : []} />
       {attToday && <AttendanceCard venue={venueTitle(me.coaching_venue)} day={`${fmtDay(attToday)} (${dayName(attToday)})`} inAt={attMark?.in_at || null} outAt={attMark?.out_at || null} />}
       <GuidanceWa guidance={me.guidance} venue={me.coaching_venue} fresh={!!sp?.new} />
+      {me.g4_off_centre && g4mAsking() && (
+        <div className="card g4m-card">
+          <b>📝 TNPSC குரூப் 4 நேரடி மாதிரித் தேர்வு – உங்கள் மையம்:</b> {G4M_LABEL(me.g4_off_centre)}
+          <div className="small">🗓️ {G4M_DATES.join(', ')} (சனிக்கிழமைகள்) · ⏰ {G4M_TIME} · <a href="/profile">மையத்தை மாற்ற</a></div>
+        </div>
+      )}
       <CentralWa me={me} fresh={!!sp?.new} />
       <ExamNotices />
 
