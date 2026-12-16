@@ -10,7 +10,6 @@ import DistrictVenue from '@/components/DistrictVenue';
 import G4Fields from '@/components/G4Fields';
 import G2Fields from '@/components/G2Fields';
 import StudyFields from '@/components/StudyFields';
-import CentralExamFields from '@/components/CentralExamFields';
 import { g4Showing } from '@/lib/venues';
 
 export const dynamic = 'force-dynamic';
@@ -31,12 +30,11 @@ export default async function Register({ searchParams }) {
         <input name="mobile" type="tel" required inputMode="numeric" pattern="[6-9][0-9]{9}" minLength={10} maxLength={10} autoComplete="tel-national" placeholder="9XXXXXXXXX" title="6, 7, 8 அல்லது 9-இல் தொடங்கும் 10 இலக்க எண் / 10 digits starting with 6-9" />
         <label>பிறந்த தேதி / Date of Birth <span className="req">*</span></label>
         <input name="dob" type="date" required min={min} max={max} />
-        <DistrictVenue districts={REG_DISTRICTS} />
+        <DistrictVenue districts={REG_DISTRICTS} cx />
         <StudentFields />
         <PhotoChoice />
         <G2Fields />
         <StudyFields />
-        <CentralExamFields />
         {g4Showing() && <G4Fields optional />}
         <p className="small muted"><span className="req">*</span> குறியிட்டவை கட்டாயம் / Mandatory. பிறந்த தேதியே உங்கள் கடவுச்சொல். பதிவு எண் அல்லது கைபேசி எண்ணுடன் அதைப் பயன்படுத்தி உள்நுழையலாம்.</p>
       </Form>

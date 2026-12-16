@@ -18,6 +18,7 @@ import G2HallPrompt from '@/components/G2HallPrompt';
 import StudyPrompt from '@/components/StudyPrompt';
 import CentralExamPrompt from '@/components/CentralExamPrompt';
 import CentralWa from '@/components/CentralWa';
+import { cxAsked } from '@/lib/centralExams';
 import ClassSourcePrompt from '@/components/ClassSourcePrompt';
 import G4OfflinePrompt from '@/components/G4OfflinePrompt';
 import { g4mAsking, g4mPending, G4M_LABEL, G4M_DATES, G4M_TIME } from '@/lib/g4Offline';
@@ -86,7 +87,7 @@ export default async function Dashboard({ searchParams }) {
   const prompt = dc === 'OTH' && !me.district_other ? 'district' : hall ? 'hall'
     : (dc === 'TVR' || dc === 'MYD') && g4mAsking() && g4mPending(me) && !sp?.new ? 'g4off'
     : !me.study_exams?.length ? 'study'
-    : !me.cx_at ? 'cx'
+    : !me.cx_at && cxAsked(dc) ? 'cx'
     : (dc === 'TVR' || dc === 'MYD') && attendsClass(me.coaching_venue) && !me.class_source?.length ? 'source'
     : needClass && !sp?.new ? 'class'
     : g4AppNoAsking() && g4Pending(me) && !sp?.new ? 'g4' : null;
