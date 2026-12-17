@@ -4,7 +4,7 @@ import ClassSourceFields from './ClassSourceFields';
 import CentralExamFields from './CentralExamFields';
 import { cxAsked } from '@/lib/centralExams';
 import G4OfflineField from './G4OfflineField';
-import { g4mAsking } from '@/lib/g4Offline';
+import { g4mAsking, g4mGroup } from '@/lib/g4Offline';
 import { attendsClass } from '@/lib/classSource';
 import { venueOptions, upcomingGuidance, GUIDANCE_TIME, TVR_START, TVR_MODES, tvrModeOf } from '@/lib/venues';
 
@@ -14,6 +14,8 @@ import { venueOptions, upcomingGuidance, GUIDANCE_TIME, TVR_START, TVR_MODES, tv
  */
 export default function DistrictVenue({ districts = null, firstCount = 0, fixed = null, venue = '', guidance = [], source = [], sourceOther = '', g4off = null, g4centre = '', cx = false }) {
   const [code, setCode] = useState(fixed?.code || '');
+  const [oth, setOth] = useState(fixed?.other || '');
+  const g4grp = g4mGroup(code, oth); // in-person G4 mock tests: Mayiladuthurai, Thiruvarur, Nagapattinam, Thanjavur, Cuddalore, Ariyalur
   const opts = venueOptions(code);
   const [pick, setPick] = useState(venue || '');
   const [mode, setMode] = useState(tvrModeOf(venue));
@@ -36,7 +38,7 @@ export default function DistrictVenue({ districts = null, firstCount = 0, fixed 
         </select>
         {code === 'OTH' && <>
           <label>உங்கள் மாவட்டம் / Your district <span className="req">*</span></label>
-          <input name="district_other" required minLength={2} maxLength={60} placeholder="எ.கா. தஞ்சாவூர் / Thanjavur" />
+          <input name="district_other" required minLength={2} maxLength={60} placeholder="எ.கா. தஞ்சாவூர் / Thanjavur" value={oth} onChange={(e) => setOth(e.target.value)} />
         </>}
       </>}
       {opts.length > 0 && (
@@ -80,6 +82,7 @@ export default function DistrictVenue({ districts = null, firstCount = 0, fixed 
           )}
         </div>
       )}
+      {g4grp && g4grp !== 'MYD' && g4grp !== 'TVR' && g4mAsking() && <G4OfflineField value={g4off} centre={g4centre} district={g4grp} />}
       {cx && cxAsked(code) && <CentralExamFields district={code} />}
     </>
   );

@@ -34,7 +34,7 @@ export async function POST(req) {
   if (g2.error) return Response.json({ error: g2.error }, { status: 400 });
   const cs = classSourceFields(b, vf.values.coaching_venue);
   if (cs.error) return Response.json({ error: cs.error }, { status: 400 });
-  const go = g4OffField(b, district);
+  const go = g4OffField(b, district, districtOther);
   if (go.error) return Response.json({ error: go.error }, { status: 400 });
   const cx = cxFields(b, PREFIX[district]);
   if (cx.error) return Response.json({ error: cx.error }, { status: 400 });

@@ -21,7 +21,7 @@ import CentralWa from '@/components/CentralWa';
 import { cxAsked } from '@/lib/centralExams';
 import ClassSourcePrompt from '@/components/ClassSourcePrompt';
 import G4OfflinePrompt from '@/components/G4OfflinePrompt';
-import { g4mAsking, g4mPending, G4M_LABEL, G4M_DATES, G4M_TIME } from '@/lib/g4Offline';
+import { g4OffDistrict, g4mGroup, g4mAsking, g4mPending, G4M_LABEL, G4M_DATES, G4M_TIME } from '@/lib/g4Offline';
 import { attendsClass } from '@/lib/classSource';
 import { hallPrompt } from '@/lib/profile';
 import OtherDistrictPrompt from '@/components/OtherDistrictPrompt';
@@ -85,7 +85,7 @@ export default async function Dashboard({ searchParams }) {
   const needClass = (dc === 'TVR' || dc === 'MYD') && !me.class_info_at && (!me.coaching_venue || me.coaching_venue === 'TVC0' || me.coaching_venue === 'MYD_MOCK');
   const hall = hallPrompt(me);
   const prompt = dc === 'OTH' && !me.district_other ? 'district' : hall ? 'hall'
-    : (dc === 'TVR' || dc === 'MYD') && g4mAsking() && g4mPending(me) && !sp?.new ? 'g4off'
+    : g4OffDistrict(me.district, me.district_other) && g4mAsking() && g4mPending(me) && !sp?.new ? 'g4off'
     : !me.study_exams?.length ? 'study'
     : !me.cx_at && cxAsked(dc) ? 'cx'
     : (dc === 'TVR' || dc === 'MYD') && attendsClass(me.coaching_venue) && !me.class_source?.length ? 'source'
@@ -112,7 +112,7 @@ export default async function Dashboard({ searchParams }) {
       {prompt === 'cx' && <CentralExamPrompt v={{ cx_interest: me.cx_interest, cx_exams: me.cx_exams, cx_apps: me.cx_apps, cx_none: me.cx_none }} district={dc} />}
       {prompt === 'source' && <ClassSourcePrompt venue={venueTitle(me.coaching_venue)} />}
       {prompt === 'class' && <ClassInfoPrompt district={me.district} venues={attVenues(PREFIX[me.district])} />}
-      {prompt === 'g4off' && <G4OfflinePrompt district={me.district} code={dc} value={me.g4_offline ?? null} centre={me.g4_off_centre || ''} />}
+      {prompt === 'g4off' && <G4OfflinePrompt district={me.district} code={g4mGroup(me.district, me.district_other)} value={me.g4_offline ?? null} centre={me.g4_off_centre || ''} />}
       {prompt === 'g4' && <G4Prompt force={!!sp?.login} examDate={G4.examDate} applied={me.g4_applied} skipsLeft={g4SkipsLeft(me)} />}
       {sp?.new && <div className="okmsg">பதிவு வெற்றி! உங்கள் பதிவு எண்: <b>{sp.new}</b> — இதைக் குறித்து வைத்துக்கொள்ளவும்.</div>}
       <RateClassCard sessions={me.coaching_venue ? await sessionsToRate(me.id) : []} />
