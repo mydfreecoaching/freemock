@@ -2,14 +2,14 @@ import ExcelJS from 'exceljs';
 import { guard } from '@/lib/adminGuard';
 import { VENUE_LABEL } from '@/lib/venues';
 import { g4OffList, offText } from '@/lib/g4OfflineList';
-import { G4M_CENTRES, G4M_LABEL, G4M_DATES, G4M_GROUPS } from '@/lib/g4Offline';
+import { G4M_CENTRES, G4M_LABEL, G4M_DATES, G4M_GROUPS, G4M_DFILTERS } from '@/lib/g4Offline';
 
 const head = (ws) => { const r = ws.getRow(1); r.font = { bold: true }; r.alignment = { wrapText: true, vertical: 'middle' }; r.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFE8EEF8' } }; };
 /** Excel: offline Group 4 mock test answers – Students (filtered as on the page) + Summary. */
 export async function GET(req) {
   const g = await guard(); if (g) return g;
   const q = new URL(req.url).searchParams;
-  const f = { d: G4M_GROUPS.some(([k]) => k === q.get('d')) ? q.get('d') : '', a: ['yes', 'no', 'none', 'nocentre'].includes(q.get('a')) ? q.get('a') : '', g: ['yes', 'no'].includes(q.get('g')) ? q.get('g') : '', c: G4M_CENTRES.some((o) => o.code === q.get('c')) ? q.get('c') : '' };
+  const f = { d: G4M_DFILTERS.some(([k]) => k && k === q.get('d')) ? q.get('d') : '', a: ['yes', 'no', 'none', 'nocentre'].includes(q.get('a')) ? q.get('a') : '', g: ['yes', 'no'].includes(q.get('g')) ? q.get('g') : '', c: G4M_CENTRES.some((o) => o.code === q.get('c')) ? q.get('c') : '' };
   const { list, summary, centres, noCentre } = await g4OffList(f);
   const wb = new ExcelJS.Workbook();
   const ws = wb.addWorksheet('Students', { views: [{ state: 'frozen', ySplit: 1 }] });
