@@ -16,7 +16,7 @@ export async function POST(req) {
   const pf = profileFields(b);
   if (pf.error) return Response.json({ error: pf.error }, { status: 400 });
   const v = pf.values;
-  const [st] = await sql`SELECT district FROM students WHERE id=${sid}`;
+  const [st] = await sql`SELECT district, district_other FROM students WHERE id=${sid}`;
   const vf = venueFields(b, st?.district);
   if (vf.error) return Response.json({ error: vf.error }, { status: 400 });
   const gf = b.g4 ? g4Fields(b, true) : g4Fields(b);
@@ -25,7 +25,7 @@ export async function POST(req) {
   if (g2.error) return Response.json({ error: g2.error }, { status: 400 });
   const cs = classSourceFields(b, vf.values.coaching_venue);
   if (cs.error) return Response.json({ error: cs.error }, { status: 400 });
-  const go = g4OffField(b, st?.district);
+  const go = g4OffField(b, st?.district, st?.district_other);
   if (go.error) return Response.json({ error: go.error }, { status: 400 });
   const cx = cxFields(b, PREFIX[st?.district]);
   if (cx.error) return Response.json({ error: cx.error }, { status: 400 });

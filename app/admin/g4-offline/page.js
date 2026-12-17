@@ -3,16 +3,16 @@ import { ensureSchema } from '@/lib/db';
 import { isAdmin } from '@/lib/auth';
 import { VENUE_LABEL } from '@/lib/venues';
 import { g4OffList } from '@/lib/g4OfflineList';
-import { G4M_CENTRES, G4M_LABEL, G4M_DATES } from '@/lib/g4Offline';
+import { G4M_CENTRES, G4M_LABEL, G4M_DATES, G4M_GROUPS, G4M_GROUP_NAME } from '@/lib/g4Offline';
 export const dynamic = 'force-dynamic';
 
-const DN = { MYD: 'மயிலாடுதுறை', TVR: 'திருவாரூர்' };
+const DN = G4M_GROUP_NAME;
 /** Admin: who will attend the offline TNPSC Group 4 mock tests (Mayiladuthurai & Thiruvarur). */
 export default async function AdminG4Offline({ searchParams }) {
   await ensureSchema();
   if (!(await isAdmin())) redirect('/admin');
   const sp = await searchParams;
-  const f = { d: ['MYD', 'TVR'].includes(sp?.d) ? sp.d : '', a: ['yes', 'no', 'none', 'nocentre'].includes(sp?.a) ? sp.a : 'yes', g: ['yes', 'no'].includes(sp?.g) ? sp.g : '', c: G4M_CENTRES.some((o) => o.code === sp?.c) ? sp.c : '' };
+  const f = { d: G4M_GROUPS.some(([k]) => k === sp?.d) ? sp.d : '', a: ['yes', 'no', 'none', 'nocentre'].includes(sp?.a) ? sp.a : 'yes', g: ['yes', 'no'].includes(sp?.g) ? sp.g : '', c: G4M_CENTRES.some((o) => o.code === sp?.c) ? sp.c : '' };
   const { list, summary, centres, noCentre } = await g4OffList(f);
   const qs = (o) => new URLSearchParams(Object.entries({ ...f, ...o }).filter(([, v]) => v)).toString();
   return (
@@ -25,9 +25,9 @@ export default async function AdminG4Offline({ searchParams }) {
         <h2 style={{ marginTop: 0 }}>🏫 மைய வாரியாக / Centre-wise</h2>
         <p className="small muted" style={{ marginTop: 0 }}>🗓️ {G4M_DATES.join(', ')} – ஒவ்வொரு நாளும் இதே மையத்தில் எழுதுவார்கள். வினாத்தாள் எண்ணிக்கைக்கு "தேர்வு செய்தவர்கள்" எண்ணிக்கையைப் பயன்படுத்தவும்.</p>
         <div className="tablewrap"><table className="small">
-          <thead><tr><th>#</th><th>மையம்</th><th className="num">தேர்வு செய்தவர்கள்</th><th className="num">திருவாரூர் மாணவர்</th><th className="num">மயிலாடுதுறை மாணவர்</th><th className="num">குரூப் 4 விண்ணப்பித்தவர்</th><th></th></tr></thead>
-          <tbody>{centres.map((o, i) => <tr key={o.code}><td>{i + 1}</td><td><b>{o.place}</b> – {o.name}</td><td className="num"><b>{o.total}</b></td><td className="num">{o.tvr}</td><td className="num">{o.myd}</td><td className="num">{o.applied}</td><td><a href={`?${qs({ c: o.code, a: 'yes', d: '' })}`}>பட்டியல்</a></td></tr>)}</tbody>
-          <tfoot><tr className="tot"><td></td><td>மொத்தம்</td>{['total', 'tvr', 'myd', 'applied'].map((k) => <td key={k} className="num"><b>{centres.reduce((t, o) => t + o[k], 0)}</b></td>)}<td></td></tr></tfoot>
+          <thead><tr><th>#</th><th>மையம்</th><th className="num">தேர்வு செய்தவர்கள்</th><th className="num">திருவாரூர் மாணவர்</th><th className="num">மயிலாடுதுறை மாணவர்</th><th className="num">பிற மாவட்ட மாணவர்</th><th className="num">குரூப் 4 விண்ணப்பித்தவர்</th><th></th></tr></thead>
+          <tbody>{centres.map((o, i) => <tr key={o.code}><td>{i + 1}</td><td><b>{o.place}</b> – {o.name}</td><td className="num"><b>{o.total}</b></td><td className="num">{o.tvr}</td><td className="num">{o.myd}</td><td className="num">{o.oth}</td><td className="num">{o.applied}</td><td><a href={`?${qs({ c: o.code, a: 'yes', d: '' })}`}>பட்டியல்</a></td></tr>)}</tbody>
+          <tfoot><tr className="tot"><td></td><td>மொத்தம்</td>{['total', 'tvr', 'myd', 'oth', 'applied'].map((k) => <td key={k} className="num"><b>{centres.reduce((t, o) => t + o[k], 0)}</b></td>)}<td></td></tr></tfoot>
         </table></div>
         {noCentre > 0 && <p className="small" style={{ marginBottom: 0 }}>⚠️ முன்பு "ஆம்" என்று சொல்லி இன்னும் மையம் தேர்வு செய்யாதவர்கள்: <a href={`?${qs({ a: 'nocentre', c: '' })}`}><b>{noCentre}</b></a> (அடுத்த உள்நுழைவில் மையம் கேட்கப்படும்)</p>}
       </div>
@@ -38,7 +38,7 @@ export default async function AdminG4Offline({ searchParams }) {
       </table></div>
       <p className="small muted" style={{ marginBottom: 0 }}>பதில் அளிக்காதவர்களிடம் அடுத்த உள்நுழைவில் கேட்கப்படும் (குரூப் 4 தேர்வு நாள் வரை).</p></div>
       <nav className="tabs">
-        {[['', 'இரண்டு மாவட்டங்களும்'], ['MYD', 'மயிலாடுதுறை'], ['TVR', 'திருவாரூர்']].map(([k, l]) => <a key={k} className={`tab ${f.d === k ? 'on' : ''}`} href={`?${qs({ d: k })}`}>{l}</a>)}
+        {[['', 'அனைத்து மாவட்டங்களும்'], ...G4M_GROUPS.map(([k, ta]) => [k, ta])].map(([k, l]) => <a key={k} className={`tab ${f.d === k ? 'on' : ''}`} href={`?${qs({ d: k })}`}>{l}</a>)}
       </nav>
       <nav className="tabs">
         {[['yes', '✅ விருப்பம் உண்டு'], ['nocentre', 'மையம் தேர்வு செய்யாதவர்'], ['no', 'இல்லை'], ['none', 'பதில் அளிக்காதவர்']].map(([k, l]) => <a key={k} className={`tab ${f.a === k ? 'on' : ''}`} href={`?${qs({ a: k })}`}>{l}</a>)}
@@ -48,7 +48,7 @@ export default async function AdminG4Offline({ searchParams }) {
       {f.c && <div className="card row" style={{ justifyContent: 'space-between' }}><b>🏫 {G4M_LABEL(f.c)}</b><a href={`?${qs({ c: '' })}`}>✕ மைய வடிகட்டியை நீக்க</a></div>}
       <div className="card"><p className="small" style={{ marginTop: 0 }}>{list.length} மாணவர்கள்</p><div className="tablewrap"><table className="small">
         <thead><tr><th>#</th><th>பதிவு எண்</th><th>பெயர்</th><th>கைபேசி</th><th>மாவட்டம்</th><th>பயிற்சி இடம்</th><th>மாதிரித் தேர்வு மையம்</th><th>குரூப் 4 விண்ணப்ப எண்</th><th>பதில் அளித்தது</th></tr></thead>
-        <tbody>{list.map((s, i) => <tr key={s.id}><td>{i + 1}</td><td>{s.reg_no}</td><td>{s.name}</td><td>{s.mobile}</td><td>{s.district}</td><td>{VENUE_LABEL(s.coaching_venue)}</td><td>{G4M_LABEL(s.g4_off_centre)}</td><td>{s.g4_applied ? s.g4_app_no : <span className="muted">விண்ணப்பிக்கவில்லை</span>}</td><td>{s.answered_at || ''}</td></tr>)}</tbody>
+        <tbody>{list.map((s, i) => <tr key={s.id}><td>{i + 1}</td><td>{s.reg_no}</td><td>{s.name}</td><td>{s.mobile}</td><td>{s.district_other || s.district}</td><td>{VENUE_LABEL(s.coaching_venue)}</td><td>{G4M_LABEL(s.g4_off_centre)}</td><td>{s.g4_applied ? s.g4_app_no : <span className="muted">விண்ணப்பிக்கவில்லை</span>}</td><td>{s.answered_at || ''}</td></tr>)}</tbody>
       </table></div></div>
     </>
   );
