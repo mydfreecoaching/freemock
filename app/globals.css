@@ -856,3 +856,4 @@ tfoot tr.tot td{border-top:2px solid var(--line);background:color-mix(in srgb,va
 .factable td{vertical-align:top}
 .combo-dl{margin-top:10px;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--soft)} .combo-dl label{font-size:12px;margin:0 0 2px}
 .okmsg,.err{white-space:pre-line}
+tr.hl td{background:#fff6d6} .g4m-x th{vertical-align:bottom} .g4m-x td.num a{font-weight:inherit}
