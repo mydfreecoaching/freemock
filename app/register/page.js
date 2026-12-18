@@ -6,6 +6,7 @@ import { REG_DISTRICTS } from '@/lib/util';
 import { dobRange } from '@/lib/dob';
 import StudentFields from '@/components/StudentFields';
 import PhotoChoice from '@/components/PhotoChoice';
+import DobInput from '@/components/DobInput';
 import DistrictVenue from '@/components/DistrictVenue';
 import G4Fields from '@/components/G4Fields';
 import G2Fields from '@/components/G2Fields';
@@ -28,8 +29,8 @@ export default async function Register({ searchParams }) {
         <input name="name" required minLength={2} maxLength={80} autoComplete="name" />
         <label>கைபேசி எண் / Mobile (10 digits) <span className="req">*</span></label>
         <input name="mobile" type="tel" required inputMode="numeric" pattern="[6-9][0-9]{9}" minLength={10} maxLength={10} autoComplete="tel-national" placeholder="9XXXXXXXXX" title="6, 7, 8 அல்லது 9-இல் தொடங்கும் 10 இலக்க எண் / 10 digits starting with 6-9" />
-        <label>பிறந்த தேதி / Date of Birth <span className="req">*</span></label>
-        <input name="dob" type="date" required min={min} max={max} />
+        <label>பிறந்த தேதி / Date of Birth – DD/MM/YYYY <span className="req">*</span></label>
+        <DobInput min={min} max={max} />
         <DistrictVenue districts={REG_DISTRICTS} cx />
         <StudentFields />
         <PhotoChoice />
