@@ -373,7 +373,10 @@ details.syl .syllabus{margin-top:6px;font-size:14px}
 .guidance .choice{display:flex;margin:3px 0}
 .g4q{margin-top:12px;border:1px solid #e0b44a;background:#fff8e6;border-radius:10px;padding:10px 12px;color:#3d2b00}
 :root[data-theme=dark] .g4q{background:#33280f;color:#ffe9b3;border-color:#8a6a1d}
-.g4m-card{border-left:4px solid #e0b44a}
+.g4m-card{border-left:5px solid #e0b44a;background:rgba(224,180,74,.08)}
+.g4m-card ol{margin:4px 0 0;padding-left:22px}
+.g4m-bring,.g4m-where,.g4m-report{margin-top:8px}
+.g4m-report{background:rgba(224,180,74,.22);border-radius:6px;padding:6px 8px}
 .g4note{border:2px solid #b3261e;border-radius:14px;background:linear-gradient(135deg,#fff3e8,#ffe1d6);color:#3a0d08;padding:16px 18px;margin:14px 0 6px}
 :root[data-theme=dark] .g4note{background:linear-gradient(135deg,#3a1610,#2a0f0b);color:#ffd9cf}
 .g4note h2{margin:0 0 4px;font-size:22px;color:#b3261e}:root[data-theme=dark] .g4note h2{color:#ff8a7a}
