@@ -92,7 +92,8 @@ export default async function AdminCoaching({ searchParams }) {
           <div><label>முதல்</label><input type="date" name="from" defaultValue={f.from} /></div>
           <div><label>வரை</label><input type="date" name="to" defaultValue={f.to} /></div>
           <button>காட்டு</button>
-          <a className="btn" href={`/api/admin/coaching/excel?${qs({})}`}>⬇ Excel</a>
+          <a className="btn" href={`/api/admin/coaching/excel?${qs({ edit: '' })}`}>⬇ Excel</a>
+          <a className="btn" href={`/admin/coaching/print?${qs({ edit: '' })}`} target="_blank" rel="noopener">⬇ PDF</a>
         </form>
         <nav className="tabs" style={{ marginTop: 8 }}>{ranges().map(([l, a, b]) => <a key={l} className={`tab ${f.from === a && f.to === b ? 'on' : ''}`} href={`?${qs({ from: a, to: b })}`}>{l}</a>)}</nav>
         <p className="small">வகுப்புகள்: <b>{rows.length}</b> · மொத்த நேரம்: <b>{Math.round(total * 100) / 100}</b> மணி</p>
