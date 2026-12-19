@@ -34,6 +34,11 @@ export default async function AdminCoaching({ searchParams }) {
     .map((c) => ({ id: c.id, name: c.name, exam: c.exam || '', place: c.place, days: c.days, slots: c.slots, start: isoDay(c.start_date), end: c.end_date ? isoDay(c.end_date) : '' }));
   const subjectNames = (await getSubjects()).map((x) => x.name);
   const rows = await sessionList(f);
+  // ✏️ edit one recorded class (?edit=id) – any course (also stopped ones) and any approved faculty member
+  const editId = Number(sp?.edit) || 0;
+  const [ed] = editId ? await sql`SELECT s.*, to_char(s.day,'YYYY-MM-DD') d FROM faculty_sessions s WHERE s.id=${editId}` : [];
+  const editCourses = ed ? courses.map((c) => ({ id: c.id, name: c.name + (c.active ? '' : ' (நிறுத்தப்பட்டது)'), exam: c.exam || '', place: c.place, days: c.days, slots: c.slots, start: isoDay(c.start_date), end: c.end_date ? isoDay(c.end_date) : '' })) : [];
+  const editFac = ed ? await sql`SELECT id, name, mobile, designation, office, subjects, course_ids FROM faculty WHERE status='approved' OR id=${ed.faculty_id} ORDER BY name` : [];
   const clashes = await sql`SELECT x.*, to_char(x.day,'YYYY-MM-DD') d, f.name, c.name course, e.t_from e_from, e.t_to e_to, ef.name e_name, ec.name e_course
     FROM faculty_session_clashes x LEFT JOIN faculty f ON f.id=x.faculty_id LEFT JOIN coaching_courses c ON c.id=x.course_id
     LEFT JOIN faculty_sessions e ON e.id=x.existing_id LEFT JOIN faculty ef ON ef.id=e.faculty_id LEFT JOIN coaching_courses ec ON ec.id=e.course_id
@@ -73,6 +78,12 @@ export default async function AdminCoaching({ searchParams }) {
         </details>
       </div>
 
+      {ed && <div className="card" id="edit" style={{ borderColor: 'var(--accent, #1a5fd0)' }}>
+        <div className="row" style={{ justifyContent: 'space-between' }}><h2 style={{ margin: 0 }}>✏️ வருகைப் பதிவைத் திருத்து / Edit class record</h2><a href={`?${qs({})}`}>✕ மூடு</a></div>
+        <p className="small muted">பயிற்றுநர், பயிற்சி வகுப்பு (இடம்), தேதி, நேரம், பாடம், பாடப்பகுதி – எதை வேண்டுமானாலும் மாற்றிச் சேமிக்கலாம்.</p>
+        <FacultyClassForm faculty={editFac.map((x) => ({ ...x, course_ids: x.course_ids || [] }))} courses={editCourses} subjects={subjectNames} today={istToday()} action="/api/admin/coaching"
+          init={{ id: ed.id, faculty_id: ed.faculty_id, course: ed.course_id, day: ed.d, slot: `${ed.t_from}-${ed.t_to}`, subject: ed.subject, topic: ed.topic || '' }} />
+      </div>}
       <div className="card">
         <h2 style={{ marginTop: 0 }}>📋 பயிற்றுநர் வருகை / Faculty attendance</h2>
         <form className="row" style={{ gap: 8, flexWrap: 'wrap', alignItems: 'flex-end' }}>
@@ -88,9 +99,9 @@ export default async function AdminCoaching({ searchParams }) {
         {rows.length > 0 && <div className="tablewrap"><table className="small">
           <thead><tr><th>தேதி</th><th>வகுப்பு</th><th>பயிற்றுநர்</th><th>பாடம்</th><th>பாடப்பகுதி</th><th>நேரம்</th><th className="num">மணி</th><th></th></tr></thead>
           <tbody>{rows.map((r) => (
-            <tr key={r.id}><td>{dmy(r.d)} <span className="muted">{DAY_NAMES[dow(r.d)]}</span></td><td>{r.course}</td><td><b>{r.faculty}</b>{r.by_admin && <span className="pill" title="Admin பதிவு செய்தது"> Admin</span>}</td><td>{r.subject}</td><td>{r.topic}</td>
+            <tr key={r.id} className={r.id === editId ? 'hl' : ''}><td>{dmy(r.d)} <span className="muted">{DAY_NAMES[dow(r.d)]}</span></td><td>{r.course}</td><td><b>{r.faculty}</b>{r.by_admin && <span className="pill" title="Admin பதிவு செய்தது"> Admin</span>}</td><td>{r.subject}</td><td>{r.topic}</td>
               <td>{t12(r.t_from)} – {t12(r.t_to)}</td><td className="num">{hours(r.t_from, r.t_to)}</td>
-              <td><Form action="/api/admin/coaching" submit="நீக்கு" confirm="இந்த வருகைப் பதிவை நீக்கவா?" className="inline-form"><input type="hidden" name="action" value="del_session" /><input type="hidden" name="id" value={r.id} /></Form></td></tr>
+              <td className="nowrap"><a className="btn alt sm" href={`?${qs({ edit: r.id })}#edit`}>✏️ திருத்து</a> <Form action="/api/admin/coaching" submit="நீக்கு" confirm="இந்த வருகைப் பதிவை நீக்கவா?" className="inline-form"><input type="hidden" name="action" value="del_session" /><input type="hidden" name="id" value={r.id} /></Form></td></tr>
           ))}</tbody>
         </table></div>}
       </div>

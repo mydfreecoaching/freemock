@@ -30,6 +30,15 @@ export async function POST(req) {
     if (r.error) return Response.json({ error: r.error }, { status: r.clash ? 409 : 400 });
     return Response.json({ message: `✅ ${fac.name} – வருகை பதிவு செய்யப்பட்டது.`, reload: true });
   }
+  if (b.action === 'edit_session') {
+    const [cur] = await sql`SELECT id FROM faculty_sessions WHERE id=${id}`;
+    if (!cur) return Response.json({ error: 'பதிவு இல்லை.' }, { status: 404 });
+    const [fac] = await sql`SELECT id, name FROM faculty WHERE id=${Number(b.faculty_id)}`;
+    if (!fac) return Response.json({ error: 'பயிற்றுநரைத் தேர்வு செய்யவும்.' }, { status: 400 });
+    const r = await recordSession(fac.id, b, { byAdmin: true, editId: id });
+    if (r.error) return Response.json({ error: r.error }, { status: r.clash ? 409 : 400 });
+    return Response.json({ message: `✅ ${fac.name} – வருகைப் பதிவு திருத்தப்பட்டது.`, reload: true });
+  }
   if (b.action === 'del_session') { await sql`DELETE FROM faculty_sessions WHERE id=${id}`; return Response.json({ message: 'நீக்கப்பட்டது.', reload: true }); }
   if (b.action === 'clash_seen') { await sql`UPDATE faculty_session_clashes SET seen=true WHERE NOT seen`; return Response.json({ reload: true }); }
   return Response.json({ error: 'தவறான கோரிக்கை.' }, { status: 400 });

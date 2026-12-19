@@ -1,10 +1,42 @@
 import { sql } from '@/lib/db';
 import { guard } from '@/lib/adminGuard';
 import { hashPassword } from '@/lib/auth';
+import { parsePhoto } from '@/lib/photo';
+
+const clean = (v, n) => String(v || '').replace(/\s+/g, ' ').trim().slice(0, n);
 /** action: create {name, mobile, password} | toggle {id} | reset {id, password} */
 export async function POST(req) {
   const g = await guard(); if (g) return g;
   const b = await req.json().catch(() => ({}));
+  if (b.action === 'edit') {
+    // admin edits a faculty member's profile and where / what they teach
+    const id = Number(b.id);
+    const [cur] = await sql`SELECT id FROM faculty WHERE id=${id}`;
+    if (!cur) return Response.json({ error: 'பயிற்றுநர் இல்லை.' }, { status: 404 });
+    const name = clean(b.name, 80), mobile = clean(b.mobile, 10), designation = clean(b.designation, 100) || null, office = clean(b.office, 150) || null;
+    const email = clean(b.email, 120) || null, district = ['MYD', 'NGP', 'TVR', 'OTH'].includes(b.district) ? b.district : null;
+    if (name.length < 3) return Response.json({ error: 'பெயரை உள்ளிடவும்.' }, { status: 400 });
+    if (!/^[6-9]\d{9}$/.test(mobile)) return Response.json({ error: '10 இலக்கக் கைபேசி எண்ணைச் சரியாக உள்ளிடவும்.' }, { status: 400 });
+    if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return Response.json({ error: 'மின்னஞ்சல் முகவரி சரியில்லை.' }, { status: 400 });
+    const subjects = [...new Set([].concat(b.subjects || []).map((x) => clean(x, 80)).filter(Boolean))];
+    const other = clean(b.subjects_other, 200);
+    const subj = [...subjects, ...(other ? [other] : [])].join('; ') || null;
+    const all = (await sql`SELECT id FROM coaching_courses`).map((c) => c.id);
+    const courseIds = [...new Set([].concat(b.courses || []).map(Number))].filter((x) => all.includes(x));
+    const y = String(b.exp_years ?? '').trim();
+    const years = y === '' ? null : Number(y);
+    if (years != null && (!Number.isFinite(years) || years < 0 || years > 60)) return Response.json({ error: 'அனுபவ ஆண்டுகள் 0 – 60.' }, { status: 400 });
+    const places = String(b.exp_places || '').replace(/[ \t]+/g, ' ').trim().slice(0, 1000) || null;
+    let photo = null;
+    if (b.photo) { photo = parsePhoto(b); if (photo.error) return Response.json({ error: photo.error }, { status: 400 }); }
+    try {
+      await sql`UPDATE faculty SET name=${name}, mobile=${mobile}, designation=${designation}, office=${office}, district=${district}, email=${email},
+        subjects=${subj}, course_ids=${courseIds}, exp_years=${years == null ? null : Math.round(years * 10) / 10}, exp_places=${places} WHERE id=${id}`;
+    } catch (e) { if (e.code === '23505') return Response.json({ error: 'இந்தக் கைபேசி எண் வேறு பயிற்றுநருக்கு ஏற்கனவே உள்ளது.' }, { status: 409 }); throw e; }
+    if (photo) await sql`INSERT INTO faculty_photos (faculty_id, photo, thumb) VALUES (${id}, ${photo.photo}, ${photo.thumb})
+      ON CONFLICT (faculty_id) DO UPDATE SET photo=EXCLUDED.photo, thumb=EXCLUDED.thumb, updated_at=now()`;
+    return Response.json({ message: `✅ ${name} – விவரங்கள் சேமிக்கப்பட்டன.`, reload: true });
+  }
   if (b.action === 'create') {
     const name = String(b.name || '').trim(), mobile = String(b.mobile || '').trim(), pw = String(b.password || '');
     if (!name || !/^[6-9]\d{9}$/.test(mobile)) return Response.json({ error: 'பெயர், 10 இலக்கக் கைபேசி எண் தேவை.' }, { status: 400 });

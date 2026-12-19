@@ -11,19 +11,21 @@ const dowOf = (d) => new Date(`${d}T00:00:00Z`).getUTCDay();
  * Record a class taken – course → date (class days only, not future) → admin-defined time slot → subject & topic.
  * Faculty use it for themselves; the admin passes `faculty` (list with course_ids) to record on a faculty member's behalf.
  */
-export default function FacultyClassForm({ courses: allCourses, subjects, today, faculty = null, action = '/api/faculty/class' }) {
-  const [fid, setFid] = useState('');
+export default function FacultyClassForm({ courses: allCourses, subjects, today, faculty = null, action = '/api/faculty/class', init = null }) {
+  // init (admin edit): { id, faculty_id, course, day, slot, subject, topic }
+  const [fid, setFid] = useState(init ? String(init.faculty_id) : '');
   const fm = faculty?.find((x) => String(x.id) === fid);
-  const courses = faculty ? (fm?.course_ids?.length ? allCourses.filter((x) => fm.course_ids.includes(x.id)) : allCourses) : allCourses;
-  const [cid, setCid] = useState(!faculty && courses.length === 1 ? String(courses[0].id) : '');
-  const [day, setDay] = useState(today);
+  const courses = init ? allCourses : faculty ? (fm?.course_ids?.length ? allCourses.filter((x) => fm.course_ids.includes(x.id)) : allCourses) : allCourses;
+  const [cid, setCid] = useState(init ? String(init.course) : !faculty && courses.length === 1 ? String(courses[0].id) : '');
+  const [day, setDay] = useState(init?.day || today);
   const c = courses.find((x) => String(x.id) === cid);
   const okDay = c && c.days.includes(dowOf(day)) && day >= c.start && (!c.end || day <= c.end);
-  const [subj, setSubj] = useState('');
+  const [subj, setSubj] = useState(init ? (subjects.includes(init.subject) ? init.subject : '__other') : '');
   return (
-    <Form action={action} submit="✅ வருகையைப் பதிவு செய்">
+    <Form action={action} submit={init ? "💾 திருத்தத்தைச் சேமி" : "✅ வருகையைப் பதிவு செய்"}>
       {faculty && <>
-        <input type="hidden" name="action" value="record" />
+        <input type="hidden" name="action" value={init ? "edit_session" : "record"} />
+        {init && <input type="hidden" name="id" value={init.id} />}
         <label>பயிற்றுநர் / Faculty <span className="req">*</span></label>
         <select name="faculty_id" required value={fid} onChange={(e) => { setFid(e.target.value); setCid(''); }}>
           <option value="" disabled>தேர்வு செய்யவும்</option>
@@ -41,7 +43,7 @@ export default function FacultyClassForm({ courses: allCourses, subjects, today,
       <input type="date" name="day" required value={day} max={today} min={c?.start} onChange={(e) => setDay(e.target.value)} />
       {c && day && !okDay && <div className="err">இந்தத் தேதியில் ({DN[dowOf(day)]}) இந்த வகுப்பு நடைபெறுவதில்லை.</div>}
       <label>வகுப்பு நேரம் / Time <span className="req">*</span></label>
-      <select name="slot" required defaultValue="" key={cid + day}>
+      <select name="slot" required defaultValue={init && String(init.course) === cid && init.day === day ? init.slot : ""} key={cid + day}>
         <option value="" disabled>தேர்வு செய்யவும்</option>
         {(c?.slots || []).filter((s) => !s.days?.length || s.days.includes(dowOf(day))).map((s) => <option key={s.from + s.to} value={`${s.from}-${s.to}`}>{t12(s.from)} – {t12(s.to)} ({hrs(s.from, s.to)} மணி)</option>)}
       </select>
@@ -51,9 +53,9 @@ export default function FacultyClassForm({ courses: allCourses, subjects, today,
         {subjects.map((s) => <option key={s} value={s}>{s}</option>)}
         <option value="__other">பிற / Other</option>
       </select>
-      {subj === '__other' && <input name="subject" required maxLength={120} placeholder="பாடத்தின் பெயர்" />}
+      {subj === '__other' && <input name="subject" required maxLength={120} placeholder="பாடத்தின் பெயர்" defaultValue={init && !subjects.includes(init.subject) ? init.subject : ""} />}
       <label>நடத்திய பாடப்பகுதி / Topic taught <span className="req">*</span></label>
-      <input name="topic" required minLength={3} maxLength={500} placeholder="எ.கா. இந்திய அரசியலமைப்பு – அடிப்படை உரிமைகள் (பகுதி III)" />
+      <input name="topic" required minLength={3} maxLength={500} placeholder="எ.கா. இந்திய அரசியலமைப்பு – அடிப்படை உரிமைகள் (பகுதி III)" defaultValue={init?.topic || ""} />
     </Form>
   );
 }

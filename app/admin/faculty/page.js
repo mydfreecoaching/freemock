@@ -4,6 +4,8 @@ import { isAdmin } from '@/lib/auth';
 import { fmt } from '@/lib/util';
 import Form from '@/components/Form';
 import { facultyPhotoUrl } from '@/lib/facultyProfile';
+import { getSubjects } from '@/lib/subjects';
+import AdminFacultyEdit from '@/components/AdminFacultyEdit';
 export const dynamic = 'force-dynamic';
 
 export default async function AdminFaculty() {
@@ -15,7 +17,9 @@ export default async function AdminFaculty() {
     (SELECT count(*) FROM faculty_sessions c WHERE c.faculty_id=f.id)::int cls,
     EXTRACT(EPOCH FROM p.updated_at)::bigint photo_v FROM faculty f LEFT JOIN faculty_photos p ON p.faculty_id=f.id ORDER BY f.created_at`;
   const pending = all.filter((f) => f.status === 'pending'), list = all.filter((f) => f.status === 'approved'), rejected = all.filter((f) => f.status === 'rejected');
-  const CN = Object.fromEntries((await sql`SELECT id, name FROM coaching_courses`).map((c) => [c.id, c.name]));
+  const allCourses = await sql`SELECT id, name, active FROM coaching_courses ORDER BY active DESC, id`;
+  const CN = Object.fromEntries(allCourses.map((c) => [c.id, c.name]));
+  const subjectList = await getSubjects();
   const DN = { MYD: 'மயிலாடுதுறை', NGP: 'நாகப்பட்டினம்', TVR: 'திருவாரூர்', OTH: 'இதர' };
   const info = (f) => [f.designation, f.office, DN[f.district], f.email].filter(Boolean).join(' · ');
   const crs = (f) => (f.course_ids || []).map((id) => CN[id]).filter(Boolean).join(' · ');
@@ -93,6 +97,7 @@ export default async function AdminFaculty() {
                 <div><b>{f.name}</b> · {f.mobile} {!f.active && <span className="pill closed">முடக்கம்</span>}{info(f) && <div className="small">{info(f)}</div>}{f.subjects && <div className="small">📚 {f.subjects}</div>}{crs(f) && <div className="small">📍 {crs(f)}</div>}<div className="small muted">அனுப்பியவை {f.n} · ஒப்புதல் {f.ok} · வகுப்புகள் {f.cls} · சேர்ந்தது {fmt(f.created_at)}</div></div>
                 <Form action="/api/admin/faculty" submit={f.active ? 'முடக்கு' : 'செயல்படுத்து'}><input type="hidden" name="action" value="toggle" /><input type="hidden" name="id" value={f.id} /></Form>
               </div>
+              <AdminFacultyEdit f={f} subjects={subjectList} courses={allCourses} photoUrl={f.photo_v ? facultyPhotoUrl(f.id, f.photo_v, true) : null} />
               <details className="small"><summary>கடவுச்சொல் மாற்று</summary>
                 <Form action="/api/admin/faculty" submit="மாற்று"><input type="hidden" name="action" value="reset" /><input type="hidden" name="id" value={f.id} /><input name="password" minLength={6} required placeholder="புதிய கடவுச்சொல்" /></Form>
               </details>
