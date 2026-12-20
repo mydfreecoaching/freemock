@@ -1,5 +1,6 @@
 import { sql } from '@/lib/db';
 import { currentFaculty } from '@/lib/facultyGuard';
+import { facultyId } from '@/lib/auth';
 import { fmt } from '@/lib/util';
 import { getSubjects } from '@/lib/subjects';
 import SubjectUnit from '@/components/SubjectUnit';
@@ -16,10 +17,51 @@ const ST = { pending: ['காத்திருப்பு', 'upcoming'], appr
 
 export default async function Faculty({ searchParams }) {
   const f = await currentFaculty();
+  // a rejected registration: show the reason and let them correct and send it again
+  const sessId = f ? null : await facultyId();
+  const rj = sessId ? await facultyWithProfile(sessId) : null;
+  if (rj && rj.status === 'rejected') {
+    const subjects = await getSubjects();
+    const mine = String(rj.subjects || '').split(';').map((x) => x.trim()).filter(Boolean);
+    const other = mine.filter((x) => !subjects.some((s) => s.name === x)).join('; ');
+    const openCourses = (await activeCourses()).map((c) => ({ id: c.id, name: c.name, district: c.district }));
+    return (
+      <>
+        <div className="card row" style={{ justifyContent: 'space-between' }}>
+          <h1 style={{ margin: 0 }}>வணக்கம், {rj.name}</h1><a className="btn alt" href="/api/faculty/logout">வெளியேறு</a>
+        </div>
+        <div className="card" style={{ maxWidth: 760, margin: '0 auto', borderColor: 'var(--bad)' }}>
+          <h2 style={{ marginTop: 0, color: 'var(--bad)' }}>❌ உங்கள் பதிவு Admin-ஆல் ஏற்கப்படவில்லை</h2>
+          <div className="rj-reason"><b>காரணம்:</b> {rj.reject_note || 'காரணம் குறிப்பிடப்படவில்லை – விவரங்களைச் சரிபார்த்து மீண்டும் அனுப்பவும் அல்லது Admin-ஐத் தொடர்பு கொள்ளவும்.'}</div>
+          <p className="small">கீழே உள்ள விவரங்களைத் திருத்தி <b>"மீண்டும் Admin-க்கு அனுப்பு"</b> அழுத்தவும். ஒப்புதல் கிடைத்த பின் இதே கைபேசி எண், கடவுச்சொல்லுடன் உள்நுழையலாம்.</p>
+          <Form action="/api/faculty/resubmit" submit="🔁 மீண்டும் Admin-க்கு அனுப்பு / Send again">
+            <label>பெயர் <span className="req">*</span></label><input name="name" required maxLength={80} defaultValue={rj.name} />
+            <div className="grid2">
+              <div><label>கைபேசி எண் (உள்நுழைவு)</label><input value={rj.mobile} disabled /></div>
+              <div><label>மின்னஞ்சல்</label><input name="email" type="email" maxLength={120} defaultValue={rj.email || ''} /></div>
+            </div>
+            <div className="grid2">
+              <div><label>பதவி <span className="req">*</span></label><input name="designation" required maxLength={100} defaultValue={rj.designation || ''} /></div>
+              <div><label>மாவட்டம் <span className="req">*</span></label><select name="district" required defaultValue={rj.district || ''}><option value="" disabled>தேர்வு செய்யவும்</option><option value="MYD">மயிலாடுதுறை</option><option value="NGP">நாகப்பட்டினம்</option><option value="TVR">திருவாரூர்</option><option value="OTH">இதர</option></select></div>
+            </div>
+            <label>பணியிடம் / அலுவலகம் <span className="req">*</span></label><input name="office" required maxLength={150} defaultValue={rj.office || ''} />
+            <TeachDistrictCourses courses={openCourses} districts={rj.teach_districts || []} selected={rj.course_ids || []} />
+            <ExpFields years={rj.exp_years ?? ''} places={rj.exp_places || ''} />
+            <PhotoInput current={rj.has_photo ? facultyPhotoUrl(rj.id, rj.photo_v) : null} required={!rj.has_photo} />
+            <label>நீங்கள் நடத்தும் பாடங்கள் <span className="req">*</span></label>
+            <div className="src-list">{subjects.map((s) => <label key={s.id} className="choice"><input type="checkbox" name="subjects" value={s.name} defaultChecked={mine.includes(s.name)} /> {s.name}</label>)}</div>
+            <input name="subjects_other" maxLength={200} placeholder="பிற பாடங்கள் (இருந்தால்)" defaultValue={other} />
+          </Form>
+        </div>
+      </>
+    );
+  }
   if (!f) {
     await seedCourses();
     const regCourses = await activeCourses();
     return (
+      <>
+      {(await searchParams)?.sent && <div className="okmsg card">✅ திருத்திய விவரங்கள் Admin-க்கு மீண்டும் அனுப்பப்பட்டன. ஒப்புதல் கிடைத்த பின் இதே கைபேசி எண், கடவுச்சொல்லுடன் உள்நுழையலாம்.</div>}
       <div className="grid2" style={{ alignItems: 'start' }}>
         <div className="card">
           <h1>பயிற்றுநர் உள்நுழைவு / Faculty Login</h1>
@@ -66,6 +108,7 @@ export default async function Faculty({ searchParams }) {
           <p className="small muted">பதிவு Admin ஒப்புதலுக்காகக் காத்திருக்கும்.</p>
         </div>
       </div>
+      </>
     );
   }
   // passport photo + experience: compulsory for everyone (faculty registered earlier fill it in here first)

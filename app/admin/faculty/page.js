@@ -72,6 +72,7 @@ export default async function AdminFaculty({ searchParams }) {
             {f.photo_v && <img src={facultyPhotoUrl(f.id, f.photo_v, true)} alt="" width={56} height={72} className="facphoto" style={{ float: 'right' }} />}
             <b>{f.name}</b> · {f.mobile} <span className="small muted">· பதிவு {fmt(f.created_at)}</span>
             {f.exp_years != null && <div className="small">🎓 அனுபவம் {Number(f.exp_years)} ஆண்டுகள் · {f.exp_places}</div>}
+            {f.resubmitted_at && <div className="small rj-reason">🔁 நிராகரிப்புக்குப் பின் திருத்தி மீண்டும் அனுப்பியது ({fmt(f.resubmitted_at)}){f.prev_reject_note ? ` · முந்தைய காரணம்: ${f.prev_reject_note}` : ''}</div>}
             <div className="small">{info(f)}</div>
             <div className="small">📚 {f.subjects}</div>
             {tdText(f) && <div className="small">🗺️ {tdText(f)}</div>}{crs(f) && <div className="small">📍 {crs(f)}</div>}
