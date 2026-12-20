@@ -866,3 +866,4 @@ td.nowrap{white-space:nowrap}
 .tdc-d{margin:6px 0 4px;padding:6px 8px;border-left:3px solid var(--brand,#0b57d0);background:rgba(127,127,127,.05);border-radius:6px}
 .fac-dtabs{display:flex;gap:8px;flex-wrap:nowrap}.fac-dtabs .tab{flex:1;text-align:center;font-size:1em;padding:10px 8px;white-space:nowrap}
 .grid2>*{min-width:0}
+.rj-reason{background:rgba(217,48,37,.08);border-left:3px solid var(--bad,#d93025);padding:6px 8px;border-radius:6px;margin:6px 0}
