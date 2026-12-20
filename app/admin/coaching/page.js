@@ -6,6 +6,7 @@ import Form from '@/components/Form';
 import CourseForm from '@/components/CourseForm';
 import { attVenues } from '@/lib/attendance';
 import { seedCourses, sessionList, daysText, slotLabel, t12, dmy, hours, DAY_NAMES, dow, istToday, activeCourses, isoDay } from '@/lib/coaching';
+import { courseDistrict, facultyInDistrict, TEACH_DISTRICTS } from '@/lib/facultyProfile';
 import { getSubjects } from '@/lib/subjects';
 import FacultyClassForm from '@/components/FacultyClassForm';
 export const dynamic = 'force-dynamic';
@@ -25,19 +26,21 @@ export default async function AdminCoaching({ searchParams }) {
   if (!(await isAdmin())) redirect('/admin');
   await seedCourses();
   const sp = await searchParams;
-  const f = { course: sp?.course || '', faculty: sp?.faculty || '', from: sp?.from || '', to: sp?.to || '' };
-  const courses = await sql`SELECT c.*, (SELECT count(*) FROM faculty_sessions s WHERE s.course_id=c.id)::int n FROM coaching_courses c ORDER BY c.active DESC, c.start_date DESC, c.id DESC`;
-  const faculty = await sql`SELECT id, name FROM faculty ORDER BY name`;
+  const f = { d: ['MYD', 'TVR'].includes(sp?.d) ? sp.d : '', course: sp?.course || '', faculty: sp?.faculty || '', from: sp?.from || '', to: sp?.to || '' };
+  // district tabs (Mayiladuthurai / Thiruvarur): courses, attendance, downloads and the record form follow it
+  const allCoursesRows = await sql`SELECT c.*, (SELECT count(*) FROM faculty_sessions s WHERE s.course_id=c.id)::int n FROM coaching_courses c ORDER BY c.active DESC, c.start_date DESC, c.id DESC`;
+  const courses = allCoursesRows.filter((c) => !f.d || courseDistrict(c) === f.d);
+  const faculty = (await sql`SELECT id, name, district, teach_districts FROM faculty ORDER BY name`).filter((x) => facultyInDistrict(x, f.d));
   // admin can record a class on behalf of a faculty member (same rules as the faculty form)
-  const facList = await sql`SELECT id, name, mobile, designation, office, subjects, course_ids FROM faculty WHERE status='approved' AND active ORDER BY name`;
-  const formCourses = (await activeCourses()).filter((c) => !c.end_date || isoDay(c.end_date) >= isoDay(new Date(Date.now() - 30 * 864e5)))
-    .map((c) => ({ id: c.id, name: c.name, exam: c.exam || '', place: c.place, days: c.days, slots: c.slots, start: isoDay(c.start_date), end: c.end_date ? isoDay(c.end_date) : '' }));
+  const facList = (await sql`SELECT id, name, mobile, designation, office, subjects, course_ids, district, teach_districts FROM faculty WHERE status='approved' AND active ORDER BY name`).filter((x) => facultyInDistrict(x, f.d));
+  const formCourses = (await activeCourses()).filter((c) => (!f.d || courseDistrict(c) === f.d) && (!c.end_date || isoDay(c.end_date) >= isoDay(new Date(Date.now() - 30 * 864e5))))
+    .map((c) => ({ id: c.id, name: c.name, district: courseDistrict(c), exam: c.exam || '', place: c.place, days: c.days, slots: c.slots, start: isoDay(c.start_date), end: c.end_date ? isoDay(c.end_date) : '' }));
   const subjectNames = (await getSubjects()).map((x) => x.name);
   const rows = await sessionList(f);
   // ✏️ edit one recorded class (?edit=id) – any course (also stopped ones) and any approved faculty member
   const editId = Number(sp?.edit) || 0;
   const [ed] = editId ? await sql`SELECT s.*, to_char(s.day,'YYYY-MM-DD') d FROM faculty_sessions s WHERE s.id=${editId}` : [];
-  const editCourses = ed ? courses.map((c) => ({ id: c.id, name: c.name + (c.active ? '' : ' (நிறுத்தப்பட்டது)'), exam: c.exam || '', place: c.place, days: c.days, slots: c.slots, start: isoDay(c.start_date), end: c.end_date ? isoDay(c.end_date) : '' })) : [];
+  const editCourses = ed ? allCoursesRows.map((c) => ({ id: c.id, district: courseDistrict(c), name: c.name + (c.active ? '' : ' (நிறுத்தப்பட்டது)'), exam: c.exam || '', place: c.place, days: c.days, slots: c.slots, start: isoDay(c.start_date), end: c.end_date ? isoDay(c.end_date) : '' })) : [];
   const editFac = ed ? await sql`SELECT id, name, mobile, designation, office, subjects, course_ids FROM faculty WHERE status='approved' OR id=${ed.faculty_id} ORDER BY name` : [];
   const clashes = await sql`SELECT x.*, to_char(x.day,'YYYY-MM-DD') d, f.name, c.name course, e.t_from e_from, e.t_to e_to, ef.name e_name, ec.name e_course
     FROM faculty_session_clashes x LEFT JOIN faculty f ON f.id=x.faculty_id LEFT JOIN coaching_courses c ON c.id=x.course_id
@@ -54,6 +57,10 @@ export default async function AdminCoaching({ searchParams }) {
         <h1 style={{ margin: 0 }}>பயிற்சி வகுப்புகள் & பயிற்றுநர் வருகை / Coaching classes & faculty attendance</h1>
         <a className="btn alt" href="/admin">← Admin</a>
       </div>
+      <nav className="tabs">
+        <span className="small muted" style={{ alignSelf: 'center' }}>மாவட்டம்:</span>
+        {[['', 'இரண்டு மாவட்டங்களும்'], ...TEACH_DISTRICTS].map(([k, l]) => <a key={k} className={`tab ${f.d === k ? 'on' : ''}`} href={`?${new URLSearchParams(k ? { d: k } : {})}`}>{l}</a>)}
+      </nav>
 
       {unseen > 0 && (
         <div className="card" style={{ borderColor: 'var(--bad)' }}>
@@ -87,6 +94,7 @@ export default async function AdminCoaching({ searchParams }) {
       <div className="card">
         <h2 style={{ marginTop: 0 }}>📋 பயிற்றுநர் வருகை / Faculty attendance</h2>
         <form className="row" style={{ gap: 8, flexWrap: 'wrap', alignItems: 'flex-end' }}>
+          {f.d && <input type="hidden" name="d" value={f.d} />}
           <div><label>பயிற்சி வகுப்பு</label><select name="course" defaultValue={f.course}><option value="">அனைத்தும்</option>{courses.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select></div>
           <div><label>பயிற்றுநர்</label><select name="faculty" defaultValue={f.faculty}><option value="">அனைவரும்</option>{faculty.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select></div>
           <div><label>முதல்</label><input type="date" name="from" defaultValue={f.from} /></div>

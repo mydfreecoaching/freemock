@@ -11,12 +11,19 @@ const dowOf = (d) => new Date(`${d}T00:00:00Z`).getUTCDay();
  * Record a class taken – course → date (class days only, not future) → admin-defined time slot → subject & topic.
  * Faculty use it for themselves; the admin passes `faculty` (list with course_ids) to record on a faculty member's behalf.
  */
+const DIST = { MYD: 'மயிலாடுதுறை', TVR: 'திருவாரூர்' };
 export default function FacultyClassForm({ courses: allCourses, subjects, today, faculty = null, action = '/api/faculty/class', init = null }) {
   // init (admin edit): { id, faculty_id, course, day, slot, subject, topic }
   const [fid, setFid] = useState(init ? String(init.faculty_id) : '');
   const fm = faculty?.find((x) => String(x.id) === fid);
-  const courses = init ? allCourses : faculty ? (fm?.course_ids?.length ? allCourses.filter((x) => fm.course_ids.includes(x.id)) : allCourses) : allCourses;
-  const [cid, setCid] = useState(init ? String(init.course) : !faculty && courses.length === 1 ? String(courses[0].id) : '');
+  const forFac = init ? allCourses : faculty ? (fm?.course_ids?.length ? allCourses.filter((x) => fm.course_ids.includes(x.id)) : allCourses) : allCourses;
+  // district first (Mayiladuthurai / Thiruvarur) when the classes are in more than one district
+  const dOf = (x) => x.district || 'MYD';
+  const dists = [...new Set(forFac.map(dOf))];
+  const initD = init ? dOf(allCourses.find((x) => String(x.id) === String(init.course)) || {}) : dists.length === 1 ? dists[0] : '';
+  const [dist, setDist] = useState(initD);
+  const courses = dists.length > 1 ? forFac.filter((x) => dOf(x) === dist) : forFac;
+  const [cid, setCid] = useState(init ? String(init.course) : !faculty && forFac.length === 1 ? String(forFac[0].id) : '');
   const [day, setDay] = useState(init?.day || today);
   const c = courses.find((x) => String(x.id) === cid);
   const okDay = c && c.days.includes(dowOf(day)) && day >= c.start && (!c.end || day <= c.end);
@@ -27,15 +34,22 @@ export default function FacultyClassForm({ courses: allCourses, subjects, today,
         <input type="hidden" name="action" value={init ? "edit_session" : "record"} />
         {init && <input type="hidden" name="id" value={init.id} />}
         <label>பயிற்றுநர் / Faculty <span className="req">*</span></label>
-        <select name="faculty_id" required value={fid} onChange={(e) => { setFid(e.target.value); setCid(''); }}>
+        <select name="faculty_id" required value={fid} onChange={(e) => { setFid(e.target.value); setCid(''); setDist(''); }}>
           <option value="" disabled>தேர்வு செய்யவும்</option>
           {faculty.map((x) => <option key={x.id} value={x.id}>{x.name} · {x.mobile}{x.subjects ? ` · ${x.subjects}` : ''}</option>)}
         </select>
         {fm && <p className="small muted" style={{ margin: '2px 0 0' }}>{[fm.designation, fm.office].filter(Boolean).join(' · ')}{fm.subjects ? ` · 📚 ${fm.subjects}` : ''}</p>}
       </>}
+      {dists.length > 1 && <>
+        <label>மாவட்டம் / District <span className="req">*</span></label>
+        <select value={dist} required onChange={(e) => { setDist(e.target.value); setCid(''); }}>
+          <option value="" disabled>முதலில் மாவட்டத்தைத் தேர்வு செய்யவும்</option>
+          {dists.map((d) => <option key={d} value={d}>{DIST[d] || d}</option>)}
+        </select>
+      </>}
       <label>பயிற்சி வகுப்பு (தேர்வு – இடம்) / Course <span className="req">*</span></label>
-      <select name="course" required value={cid} onChange={(e) => setCid(e.target.value)}>
-        <option value="" disabled>தேர்வு செய்யவும்</option>
+      <select name="course" required value={cid} onChange={(e) => setCid(e.target.value)} disabled={dists.length > 1 && !dist}>
+        <option value="" disabled>{dists.length > 1 && !dist ? 'மாவட்டத்தைத் தேர்வு செய்த பின்' : 'தேர்வு செய்யவும்'}</option>
         {courses.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
       </select>
       {c && <p className="small muted" style={{ margin: '2px 0 0' }}>{c.exam && <>📚 <b>{c.exam}</b> · </>}📍 {c.place} · 📅 {c.days.map((d) => DN[d]).join(', ')}</p>}

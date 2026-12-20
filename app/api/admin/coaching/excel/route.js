@@ -8,7 +8,7 @@ const head = (ws) => { const r = ws.getRow(1); r.font = { bold: true }; r.alignm
 export async function GET(req) {
   const g = await guard(); if (g) return g;
   const q = new URL(req.url).searchParams;
-  const rows = await sessionList({ course: q.get('course'), faculty: q.get('faculty'), from: q.get('from'), to: q.get('to') });
+  const rows = await sessionList({ d: q.get('d'), course: q.get('course'), faculty: q.get('faculty'), from: q.get('from'), to: q.get('to') });
   const wb = new ExcelJS.Workbook();
   const a = wb.addWorksheet('Attendance', { views: [{ state: 'frozen', ySplit: 1 }] });
   a.columns = [{ header: 'S.No', width: 6 }, { header: 'Date', width: 12 }, { header: 'Day', width: 6 }, { header: 'Course', width: 30 }, { header: 'Exam', width: 22 }, { header: 'Place', width: 30 },
@@ -29,6 +29,6 @@ export async function GET(req) {
   by((r) => r.course_id).forEach((x) => c.addRow([x.r.course, x.r.exam || '', x.r.place, x.n, x.days.size, Math.round(x.h * 100) / 100, [...new Set(rows.filter((r) => r.course_id === x.r.course_id).map((r) => r.faculty))].join(', ')]));
   head(c);
 
-  const span = [q.get('from'), q.get('to')].filter(Boolean).join('_to_') || 'all';
+  const span = [q.get('d') === 'TVR' ? 'Thiruvarur' : q.get('d') === 'MYD' ? 'Mayiladuthurai' : '', [q.get('from'), q.get('to')].filter(Boolean).join('_to_') || 'all'].filter(Boolean).join('_');
   return new Response(await wb.xlsx.writeBuffer(), { headers: { 'content-type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'content-disposition': `attachment; filename="faculty_attendance_${span}.xlsx"` } });
 }

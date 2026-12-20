@@ -11,7 +11,7 @@ export default async function CoachingPrint({ searchParams }) {
   await ensureSchema();
   if (!(await isAdmin())) redirect('/admin');
   const sp = await searchParams;
-  const f = { course: sp?.course || '', faculty: sp?.faculty || '', from: sp?.from || '', to: sp?.to || '' };
+  const f = { d: ['MYD', 'TVR'].includes(sp?.d) ? sp.d : '', course: sp?.course || '', faculty: sp?.faculty || '', from: sp?.from || '', to: sp?.to || '' };
   const rows = (await sessionList(f)).slice().sort((a, b) => (a.d === b.d ? a.t_from.localeCompare(b.t_from) : a.d.localeCompare(b.d)));
   const [c] = f.course ? await sql`SELECT name FROM coaching_courses WHERE id=${Number(f.course)}` : [];
   const [fc] = f.faculty ? await sql`SELECT name FROM faculty WHERE id=${Number(f.faculty)}` : [];
@@ -35,7 +35,7 @@ export default async function CoachingPrint({ searchParams }) {
         <p className="small muted noprint" style={{ marginTop: 0 }}>அச்சுப் பெட்டியில் "Destination / இலக்கு" என்பதில் <b>Save as PDF</b> என்பதைத் தேர்வு செய்து சேமிக்கவும்.</p>
         <h1>மாவட்ட வேலைவாய்ப்பு மற்றும் தொழில்நெறி வழிகாட்டும் மையம் – தன்னார்வ பயிலும் வட்டம்</h1>
         <div style={{ fontSize: 15, fontWeight: 700, margin: '4px 0' }}>பயிற்றுநர் வருகை விவரம் / Faculty attendance</div>
-        <div className="small">காலம்: <b>{period}</b>{c && <> · வகுப்பு: <b>{c.name}</b></>}{fc && <> · பயிற்றுநர்: <b>{fc.name}</b></>} · வகுப்புகள்: <b>{rows.length}</b> · மொத்த நேரம்: <b>{r2(total)}</b> மணி</div>
+        <div className="small">{f.d && <>மாவட்டம்: <b>{f.d === 'TVR' ? 'திருவாரூர்' : 'மயிலாடுதுறை'}</b> · </>}காலம்: <b>{period}</b>{c && <> · வகுப்பு: <b>{c.name}</b></>}{fc && <> · பயிற்றுநர்: <b>{fc.name}</b></>} · வகுப்புகள்: <b>{rows.length}</b> · மொத்த நேரம்: <b>{r2(total)}</b> மணி</div>
 
         <h2>வருகை விவரம்</h2>
         <table>

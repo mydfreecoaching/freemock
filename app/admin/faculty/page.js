@@ -3,29 +3,36 @@ import { sql, ensureSchema } from '@/lib/db';
 import { isAdmin } from '@/lib/auth';
 import { fmt } from '@/lib/util';
 import Form from '@/components/Form';
-import { facultyPhotoUrl } from '@/lib/facultyProfile';
+import { facultyPhotoUrl, facultyInDistrict, TEACH_DISTRICTS, TD_NAME } from '@/lib/facultyProfile';
 import { getSubjects } from '@/lib/subjects';
 import AdminFacultyEdit from '@/components/AdminFacultyEdit';
 export const dynamic = 'force-dynamic';
 
-export default async function AdminFaculty() {
+export default async function AdminFaculty({ searchParams }) {
   await ensureSchema();
   if (!(await isAdmin())) redirect('/admin');
+  const d = ['MYD', 'TVR'].includes((await searchParams)?.d) ? (await searchParams).d : '';
   const pwReq = await sql`SELECT r.faculty_id, r.typed_name, r.created_at, f.name, f.mobile, f.status FROM faculty_pw_requests r JOIN faculty f ON f.id=r.faculty_id ORDER BY r.created_at`;
   const all = await sql`SELECT f.*, (SELECT count(*) FROM submissions s WHERE s.faculty_id=f.id)::int n,
     (SELECT count(*) FROM submissions s WHERE s.faculty_id=f.id AND s.status='approved')::int ok,
     (SELECT count(*) FROM faculty_sessions c WHERE c.faculty_id=f.id)::int cls,
     EXTRACT(EPOCH FROM p.updated_at)::bigint photo_v FROM faculty f LEFT JOIN faculty_photos p ON p.faculty_id=f.id ORDER BY f.created_at`;
-  const pending = all.filter((f) => f.status === 'pending'), list = all.filter((f) => f.status === 'approved'), rejected = all.filter((f) => f.status === 'rejected');
-  const allCourses = await sql`SELECT id, name, active FROM coaching_courses ORDER BY active DESC, id`;
+  const inD = all.filter((f) => facultyInDistrict(f, d));
+  const pending = inD.filter((f) => f.status === 'pending'), list = inD.filter((f) => f.status === 'approved'), rejected = inD.filter((f) => f.status === 'rejected');
+  const allCourses = await sql`SELECT id, name, active, district FROM coaching_courses ORDER BY active DESC, id`;
   const CN = Object.fromEntries(allCourses.map((c) => [c.id, c.name]));
   const subjectList = await getSubjects();
   const DN = { MYD: 'மயிலாடுதுறை', NGP: 'நாகப்பட்டினம்', TVR: 'திருவாரூர்', OTH: 'இதர' };
   const info = (f) => [f.designation, f.office, DN[f.district], f.email].filter(Boolean).join(' · ');
+  const tdText = (f) => (f.teach_districts || []).map((x) => TD_NAME[x]).join(' + ');
   const crs = (f) => (f.course_ids || []).map((id) => CN[id]).filter(Boolean).join(' · ');
   return (
     <>
-      <div className="card row" style={{ justifyContent: 'space-between' }}><h1 style={{ margin: 0 }}>ஆசிரியர்கள் / Faculty</h1><a className="btn" href="/api/admin/faculty/export">⬇ Excel (புகைப்படத்துடன்)</a></div>
+      <div className="card row" style={{ justifyContent: 'space-between' }}><h1 style={{ margin: 0 }}>ஆசிரியர்கள் / Faculty</h1><a className="btn" href={`/api/admin/faculty/export${d ? `?d=${d}` : ''}`}>⬇ Excel (புகைப்படத்துடன்)</a></div>
+      <nav className="tabs">
+        <span className="small muted" style={{ alignSelf: 'center' }}>பாடம் நடத்தும் மாவட்டம்:</span>
+        {[['', 'இரண்டு மாவட்டங்களும்'], ...TEACH_DISTRICTS].map(([k, l]) => <a key={k} className={`tab ${d === k ? 'on' : ''}`} href={k ? `?d=${k}` : '?'}>{l} ({all.filter((f) => f.status === 'approved' && facultyInDistrict(f, k)).length})</a>)}
+      </nav>
       {pwReq.length > 0 && <div className="card" style={{ borderColor: 'var(--warn)' }}>
         <h2 style={{ marginTop: 0 }}>🔑 கடவுச்சொல் மாற்றக் கோரிக்கைகள் ({pwReq.length})</h2>
         <p className="small muted">"கடவுச்சொல் மறந்துவிட்டது" என்று பயிற்றுநர் புதிய கடவுச்சொல்லைத் தேர்வு செய்துள்ளார். அவரது பதிவு செய்த கைபேசி எண்ணில் அழைத்து உறுதிசெய்த பின் "ஏற்கவும்" அழுத்தவும் – அப்போதுதான் புதிய கடவுச்சொல் செயல்படும்.</p>
@@ -67,7 +74,7 @@ export default async function AdminFaculty() {
             {f.exp_years != null && <div className="small">🎓 அனுபவம் {Number(f.exp_years)} ஆண்டுகள் · {f.exp_places}</div>}
             <div className="small">{info(f)}</div>
             <div className="small">📚 {f.subjects}</div>
-            {crs(f) && <div className="small">📍 {crs(f)}</div>}
+            {tdText(f) && <div className="small">🗺️ {tdText(f)}</div>}{crs(f) && <div className="small">📍 {crs(f)}</div>}
             <div className="row" style={{ gap: 8, marginTop: 6, alignItems: 'flex-start' }}>
               <Form action="/api/admin/faculty" submit="✅ ஒப்புதல் / Approve" className="inline-form"><input type="hidden" name="action" value="approve" /><input type="hidden" name="id" value={f.id} /></Form>
               <details><summary className="small">நிராகரி / Reject</summary>
@@ -94,7 +101,7 @@ export default async function AdminFaculty() {
           {list.map((f) => (
             <div key={f.id} style={{ borderBottom: '1px solid var(--line)', padding: '8px 0' }}>
               <div className="row" style={{ justifyContent: 'space-between' }}>
-                <div><b>{f.name}</b> · {f.mobile} {!f.active && <span className="pill closed">முடக்கம்</span>}{info(f) && <div className="small">{info(f)}</div>}{f.subjects && <div className="small">📚 {f.subjects}</div>}{crs(f) && <div className="small">📍 {crs(f)}</div>}<div className="small muted">அனுப்பியவை {f.n} · ஒப்புதல் {f.ok} · வகுப்புகள் {f.cls} · சேர்ந்தது {fmt(f.created_at)}</div></div>
+                <div><b>{f.name}</b> · {f.mobile} {!f.active && <span className="pill closed">முடக்கம்</span>}{info(f) && <div className="small">{info(f)}</div>}{f.subjects && <div className="small">📚 {f.subjects}</div>}{tdText(f) && <div className="small">🗺️ {tdText(f)}</div>}{crs(f) && <div className="small">📍 {crs(f)}</div>}<div className="small muted">அனுப்பியவை {f.n} · ஒப்புதல் {f.ok} · வகுப்புகள் {f.cls} · சேர்ந்தது {fmt(f.created_at)}</div></div>
                 <Form action="/api/admin/faculty" submit={f.active ? 'முடக்கு' : 'செயல்படுத்து'}><input type="hidden" name="action" value="toggle" /><input type="hidden" name="id" value={f.id} /></Form>
               </div>
               <AdminFacultyEdit f={f} subjects={subjectList} courses={allCourses} photoUrl={f.photo_v ? facultyPhotoUrl(f.id, f.photo_v, true) : null} />

@@ -21,7 +21,8 @@ export async function POST(req) {
     const subjects = [...new Set([].concat(b.subjects || []).map((x) => clean(x, 80)).filter(Boolean))];
     const other = clean(b.subjects_other, 200);
     const subj = [...subjects, ...(other ? [other] : [])].join('; ') || null;
-    const all = (await sql`SELECT id FROM coaching_courses`).map((c) => c.id);
+    const tds = [...new Set([].concat(b.teach_districts || []))].filter((d) => d === 'MYD' || d === 'TVR');
+    const all = (await sql`SELECT id, COALESCE(district, 'MYD') d FROM coaching_courses`).filter((c) => tds.includes(c.d)).map((c) => c.id);
     const courseIds = [...new Set([].concat(b.courses || []).map(Number))].filter((x) => all.includes(x));
     const y = String(b.exp_years ?? '').trim();
     const years = y === '' ? null : Number(y);
@@ -31,7 +32,7 @@ export async function POST(req) {
     if (b.photo) { photo = parsePhoto(b); if (photo.error) return Response.json({ error: photo.error }, { status: 400 }); }
     try {
       await sql`UPDATE faculty SET name=${name}, mobile=${mobile}, designation=${designation}, office=${office}, district=${district}, email=${email},
-        subjects=${subj}, course_ids=${courseIds}, exp_years=${years == null ? null : Math.round(years * 10) / 10}, exp_places=${places} WHERE id=${id}`;
+        subjects=${subj}, course_ids=${courseIds}, teach_districts=${tds.length ? tds : null}, exp_years=${years == null ? null : Math.round(years * 10) / 10}, exp_places=${places} WHERE id=${id}`;
     } catch (e) { if (e.code === '23505') return Response.json({ error: 'இந்தக் கைபேசி எண் வேறு பயிற்றுநருக்கு ஏற்கனவே உள்ளது.' }, { status: 409 }); throw e; }
     if (photo) await sql`INSERT INTO faculty_photos (faculty_id, photo, thumb) VALUES (${id}, ${photo.photo}, ${photo.thumb})
       ON CONFLICT (faculty_id) DO UPDATE SET photo=EXCLUDED.photo, thumb=EXCLUDED.thumb, updated_at=now()`;

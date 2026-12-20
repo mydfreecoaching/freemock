@@ -7,13 +7,14 @@ import { getExams, examMap } from '@/lib/exams';
 import Form from '@/components/Form';
 import FacultyClassForm from '@/components/FacultyClassForm';
 import PhotoInput from '@/components/PhotoInput';
-import { facultyWithProfile, facultyProfileMissing, facultyPhotoUrl } from '@/lib/facultyProfile';
+import TeachDistrictCourses from '@/components/TeachDistrictCourses';
+import { facultyWithProfile, facultyProfileMissing, facultyPhotoUrl, TD_NAME, courseDistrict } from '@/lib/facultyProfile';
 import { activeCourses, seedCourses, istToday, isoDay, dmy, t12, hours, DAY_NAMES, dow } from '@/lib/coaching';
 export const dynamic = 'force-dynamic';
 
 const ST = { pending: ['காத்திருப்பு', 'upcoming'], approved: ['ஒப்புதல்', 'open'], rejected: ['நிராகரிப்பு', 'closed'] };
 
-export default async function Faculty() {
+export default async function Faculty({ searchParams }) {
   const f = await currentFaculty();
   if (!f) {
     await seedCourses();
@@ -51,10 +52,7 @@ export default async function Faculty() {
               <div><label>மாவட்டம் <span className="req">*</span></label><select name="district" required defaultValue=""><option value="" disabled>தேர்வு செய்யவும்</option><option value="MYD">மயிலாடுதுறை</option><option value="NGP">நாகப்பட்டினம்</option><option value="TVR">திருவாரூர்</option><option value="OTH">இதர மாவட்டம்</option></select></div>
             </div>
             <label>பணியிடம் / அலுவலகம் <span className="req">*</span></label><input name="office" required maxLength={150} placeholder="எ.கா. அரசு மேல்நிலைப் பள்ளி, குத்தாலம்" />
-            {regCourses.length > 0 && <>
-              <label>பாடம் நடத்த விரும்பும் பயிற்சி வகுப்புகள் <span className="req">*</span> <span className="small muted">(ஒன்று அல்லது அதற்கு மேல் தேர்வு செய்யலாம்)</span></label>
-              <div className="src-list">{regCourses.map((c) => <label key={c.id} className="choice"><input type="checkbox" name="courses" value={c.id} /> {c.name}</label>)}</div>
-            </>}
+            <TeachDistrictCourses courses={regCourses.map((c) => ({ id: c.id, name: c.name, district: c.district }))} />
             <ExpFields />
             <PhotoInput />
             <label>நீங்கள் நடத்தும் பாடங்கள் <span className="req">*</span></label>
@@ -73,8 +71,10 @@ export default async function Faculty() {
   // passport photo + experience: compulsory for everyone (faculty registered earlier fill it in here first)
   const me = await facultyWithProfile(f.id);
   const missing = facultyProfileMissing(me);
+  const openCourses = (await activeCourses()).map((c) => ({ id: c.id, name: c.name, district: c.district }));
   const profileForm = (
     <Form action="/api/faculty/profile" submit="சேமி / Save">
+      <TeachDistrictCourses courses={openCourses} districts={me.teach_districts || []} selected={me.course_ids || []} />
       <ExpFields years={me.exp_years ?? ''} places={me.exp_places || ''} />
       <PhotoInput current={me.has_photo ? facultyPhotoUrl(f.id, me.photo_v) : null} required={!me.has_photo} />
     </Form>
@@ -87,7 +87,7 @@ export default async function Faculty() {
         </div>
         <div className="card" style={{ maxWidth: 720, margin: '0 auto', borderColor: 'var(--brand)' }}>
           <h2 style={{ marginTop: 0 }}>📋 உங்கள் விவரங்களைப் பூர்த்தி செய்யவும்</h2>
-          <p className="small">தொடர, உங்கள் <b>பாஸ்போர்ட் அளவு புகைப்படம்</b>, <b>கற்பித்தல் / பயிற்சி அனுபவம் (ஆண்டுகள்)</b>, <b>பயிற்சி நடத்திய / பாடம் கற்பித்த இடங்கள்</b> ஆகியவற்றை உள்ளிடவும்.</p>
+          <p className="small">தொடர, நீங்கள் <b>பயிற்சி வகுப்பு நடத்தும் மாவட்டங்கள் / வகுப்புகள்</b>, உங்கள் <b>பாஸ்போர்ட் அளவு புகைப்படம்</b>, <b>கற்பித்தல் / பயிற்சி அனுபவம் (ஆண்டுகள்)</b>, <b>பயிற்சி நடத்திய / பாடம் கற்பித்த இடங்கள்</b> ஆகியவற்றை உள்ளிடவும்.</p>
           {profileForm}
         </div>
       </>
@@ -97,13 +97,18 @@ export default async function Faculty() {
   const today = istToday();
   const [{ course_ids: myIds }] = await sql`SELECT course_ids FROM faculty WHERE id=${f.id}`;
   const allCourses = (await activeCourses()).filter((c) => !c.end_date || isoDay(c.end_date) >= isoDay(new Date(Date.now() - 30 * 864e5)))
-    .map((c) => ({ id: c.id, name: c.name, exam: c.exam || '', place: c.place, days: c.days, slots: c.slots, start: isoDay(c.start_date), end: c.end_date ? isoDay(c.end_date) : '' }));
+    .map((c) => ({ id: c.id, name: c.name, district: courseDistrict(c), exam: c.exam || '', place: c.place, days: c.days, slots: c.slots, start: isoDay(c.start_date), end: c.end_date ? isoDay(c.end_date) : '' }))
+    .filter((c) => !me.teach_districts?.length || me.teach_districts.includes(c.district));
+  // district tabs (Mayiladuthurai / Thiruvarur) – the page shows only the chosen district's classes, so the form never asks for the district
+  const myDists = (me.teach_districts || []).filter((x) => TD_NAME[x]);
+  const reqD = (await searchParams)?.d;
+  const curD = myDists.includes(reqD) ? reqD : myDists[0] || '';
   // classes this faculty member teaches in (chosen at registration / below); none chosen yet → all
-  const courses = myIds?.length ? allCourses.filter((c) => myIds.includes(c.id)) : allCourses;
+  const courses = (myIds?.length ? allCourses.filter((c) => myIds.includes(c.id)) : allCourses).filter((c) => !curD || c.district === curD);
   const mine = await sql`SELECT s.*, to_char(s.day,'YYYY-MM-DD') d, c.name course, s.created_at > now() - interval '2 days' AS can_del
-    FROM faculty_sessions s JOIN coaching_courses c ON c.id=s.course_id WHERE s.faculty_id=${f.id} ORDER BY s.day DESC, s.t_from DESC LIMIT 60`;
+    FROM faculty_sessions s JOIN coaching_courses c ON c.id=s.course_id WHERE s.faculty_id=${f.id} AND (${curD} = '' OR COALESCE(c.district, 'MYD') = ${curD}) ORDER BY s.day DESC, s.t_from DESC LIMIT 60`;
   const todays = await sql`SELECT s.t_from, s.t_to, s.subject, f.name, c.name course FROM faculty_sessions s JOIN faculty f ON f.id=s.faculty_id JOIN coaching_courses c ON c.id=s.course_id
-    WHERE s.day=${today} ORDER BY c.name, s.t_from`;
+    WHERE s.day=${today} AND (${curD} = '' OR COALESCE(c.district, 'MYD') = ${curD}) ORDER BY c.name, s.t_from`;
   const myHours = mine.reduce((t, s) => t + hours(s.t_from, s.t_to), 0);
   const exams = await getExams(true); const EX = examMap(exams);
   const subs = await sql`SELECT id, category, kind, title, n, status, admin_note, created_at, test_id FROM submissions WHERE faculty_id=${f.id} ORDER BY created_at DESC LIMIT 100`;
@@ -113,21 +118,24 @@ export default async function Faculty() {
         <div><h1 style={{ margin: 0 }}>வணக்கம், {f.name}</h1><div className="small muted">ஆசிரியர் பக்கம் – வினாக்கள் Admin ஒப்புதலுக்குப் பின்னரே தேர்வாக வெளியிடப்படும்.</div></div>
         <div className="row"><a className="btn alt" href="/api/faculty/template">Excel மாதிரி</a><a className="btn alt" href="/api/faculty/logout">வெளியேறு</a></div>
       </div>
+      {myDists.length > 1 ? (
+        <nav className="tabs fac-dtabs">
+          {myDists.map((x) => <a key={x} className={`tab ${curD === x ? 'on' : ''}`} href={`?d=${x}`}>📍 {TD_NAME[x]}</a>)}
+        </nav>
+      ) : curD ? <p className="small muted" style={{ margin: '0 0 6px' }}>📍 {TD_NAME[curD]} மாவட்டப் பயிற்சி வகுப்புகள்</p> : null}
       <div className="grid2">
         <div className="card">
-          <h2>🧑‍🏫 வகுப்பு வருகைப் பதிவு / Record a class</h2>
-          {courses.length === 0 ? <p className="muted">Admin இன்னும் பயிற்சி வகுப்புகளைச் சேர்க்கவில்லை.</p>
+          <h2>🧑‍🏫 வகுப்பு வருகைப் பதிவு / Record a class{curD && <span className="small muted"> – {TD_NAME[curD]}</span>}</h2>
+          {courses.length === 0 ? <p className="muted">{curD ? `${TD_NAME[curD]} மாவட்டத்தில் நீங்கள் தேர்வு செய்த பயிற்சி வகுப்புகள் இல்லை – கீழே "நான் பாடம் நடத்தும் மாவட்டங்கள் / பயிற்சி வகுப்புகள்" பகுதியில் தேர்வு செய்யவும்.` : 'Admin இன்னும் பயிற்சி வகுப்புகளைச் சேர்க்கவில்லை.'}</p>
             : <FacultyClassForm courses={courses} subjects={(await getSubjects()).map((s) => s.name)} today={today} />}
           <p className="small muted">ஒரு வகுப்பின் ஒரு நேரத்துக்கு ஒரு நாளில் ஒரு பயிற்றுநர் மட்டுமே பதிவிட முடியும். ஏற்கனவே பதிவாகியிருந்தால், யார் பதிவிட்டார் என்பது காட்டப்பட்டு Admin-க்குத் தெரிவிக்கப்படும்.</p>
-          {allCourses.length > 1 && (
-            <details open={!myIds?.length} style={{ marginTop: 8 }}>
-              <summary className="small"><b>📍 நான் பாடம் நடத்தும் பயிற்சி வகுப்புகள்</b> ({myIds?.length ? courses.map((c) => c.place.split(',')[0]).join(' · ') : 'இன்னும் தேர்வு செய்யவில்லை'})</summary>
-              <Form action="/api/faculty/courses" submit="சேமி">
-                <p className="small muted" style={{ margin: '4px 0' }}>ஒன்று அல்லது அதற்கு மேல் தேர்வு செய்யலாம். தேர்வு செய்தவை மட்டுமே வருகைப் பதிவில் காட்டப்படும்.</p>
-                {allCourses.map((c) => <label key={c.id} className="choice"><input type="checkbox" name="courses" value={c.id} defaultChecked={myIds?.includes(c.id)} /> {c.name}</label>)}
-              </Form>
-            </details>
-          )}
+          <details open={!myIds?.length} style={{ marginTop: 8 }}>
+            <summary className="small"><b>📍 நான் பாடம் நடத்தும் மாவட்டங்கள் / பயிற்சி வகுப்புகள்</b> ({(me.teach_districts || []).map((d) => TD_NAME[d]).join(' · ') || '—'}{myIds?.length ? ` – ${courses.map((c) => c.place.split(',')[0]).join(' · ')}` : ''})</summary>
+            <Form action="/api/faculty/courses" submit="சேமி">
+              <p className="small muted" style={{ margin: '4px 0' }}>தேர்வு செய்த வகுப்புகள் மட்டுமே வருகைப் பதிவில் காட்டப்படும்.</p>
+              <TeachDistrictCourses courses={openCourses} districts={me.teach_districts || []} selected={myIds || []} />
+            </Form>
+          </details>
         </div>
         <div className="card">
           <h2>📅 இன்று பதிவானவை ({dmy(today)})</h2>
