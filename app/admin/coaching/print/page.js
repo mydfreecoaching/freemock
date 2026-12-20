@@ -1,7 +1,7 @@
 import { redirect } from 'next/navigation';
 import { sql, ensureSchema } from '@/lib/db';
 import { isAdmin } from '@/lib/auth';
-import { sessionList, hours, t12, dmy, DAY_NAMES, dow } from '@/lib/coaching';
+import { sessionList, hours, sessHours, t12, dmy, DAY_NAMES, dow } from '@/lib/coaching';
 import PrintNow from '@/components/PrintNow';
 export const dynamic = 'force-dynamic';
 
@@ -15,8 +15,8 @@ export default async function CoachingPrint({ searchParams }) {
   const rows = (await sessionList(f)).slice().sort((a, b) => (a.d === b.d ? a.t_from.localeCompare(b.t_from) : a.d.localeCompare(b.d)));
   const [c] = f.course ? await sql`SELECT name FROM coaching_courses WHERE id=${Number(f.course)}` : [];
   const [fc] = f.faculty ? await sql`SELECT name FROM faculty WHERE id=${Number(f.faculty)}` : [];
-  const total = rows.reduce((t, r) => t + hours(r.t_from, r.t_to), 0);
-  const by = (key) => { const m = new Map(); for (const r of rows) { const k = key(r); const x = m.get(k) || { r, n: 0, h: 0, days: new Set(), subj: new Set(), fac: new Set() }; x.n++; x.h += hours(r.t_from, r.t_to); x.days.add(r.d); x.subj.add(r.subject); x.fac.add(r.faculty); m.set(k, x); } return [...m.values()]; };
+  const total = rows.reduce((t, r) => t + sessHours(r), 0);
+  const by = (key) => { const m = new Map(); for (const r of rows) { const k = key(r); const x = m.get(k) || { r, n: 0, h: 0, days: new Set(), subj: new Set(), fac: new Set() }; x.n++; x.h += sessHours(r); x.days.add(r.d); x.subj.add(r.subject); x.fac.add(r.faculty); m.set(k, x); } return [...m.values()]; };
   const facSum = by((r) => r.faculty_id).sort((a, b) => b.h - a.h);
   const crsSum = by((r) => r.course_id);
   const period = f.from || f.to ? `${f.from ? dmy(f.from) : '…'} முதல் ${f.to ? dmy(f.to) : '…'} வரை` : 'அனைத்து நாட்களும்';
@@ -40,7 +40,7 @@ export default async function CoachingPrint({ searchParams }) {
         <h2>வருகை விவரம்</h2>
         <table>
           <thead><tr><th>#</th><th>தேதி</th><th>கிழமை</th><th>பயிற்சி வகுப்பு / இடம்</th><th>பயிற்றுநர்</th><th>கைபேசி</th><th>பாடம்</th><th>பாடப்பகுதி</th><th>நேரம்</th><th className="num">மணி</th></tr></thead>
-          <tbody>{rows.map((r, i) => <tr key={r.id}><td>{i + 1}</td><td style={{ whiteSpace: 'nowrap' }}>{dmy(r.d)}</td><td>{DAY_NAMES[dow(r.d)]}</td><td>{r.course}</td><td>{r.faculty}{r.by_admin ? ' (Admin)' : ''}</td><td>{r.mobile}</td><td>{r.subject}</td><td>{r.topic}</td><td style={{ whiteSpace: 'nowrap' }}>{t12(r.t_from)} – {t12(r.t_to)}</td><td className="num">{hours(r.t_from, r.t_to)}</td></tr>)}</tbody>
+          <tbody>{rows.map((r, i) => <tr key={r.id}><td>{i + 1}</td><td style={{ whiteSpace: 'nowrap' }}>{dmy(r.d)}</td><td>{DAY_NAMES[dow(r.d)]}</td><td>{r.course}</td><td>{r.faculty}{r.by_admin ? ' (Admin)' : ''}</td><td>{r.mobile}</td><td>{r.subject}</td><td>{r.topic}</td><td style={{ whiteSpace: 'nowrap' }}>{t12(r.t_from)} – {t12(r.t_to)}</td><td className="num">{sessHours(r)}</td></tr>)}</tbody>
           <tfoot><tr className="tot"><td colSpan={9} className="num">மொத்தம்</td><td className="num">{r2(total)}</td></tr></tfoot>
         </table>
 

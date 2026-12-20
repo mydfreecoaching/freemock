@@ -11,8 +11,9 @@ const dowOf = (d) => new Date(`${d}T00:00:00Z`).getUTCDay();
  * Record a class taken – course → date (class days only, not future) → admin-defined time slot → subject & topic.
  * Faculty use it for themselves; the admin passes `faculty` (list with course_ids) to record on a faculty member's behalf.
  */
+const mins2 = (t) => { const [h, m] = t.split(':').map(Number); return h * 60 + m; };
 const DIST = { MYD: 'மயிலாடுதுறை', TVR: 'திருவாரூர்' };
-export default function FacultyClassForm({ courses: allCourses, subjects, today, faculty = null, action = '/api/faculty/class', init = null }) {
+export default function FacultyClassForm({ courses: allCourses, subjects, today, faculty = null, action = '/api/faculty/class', init = null, mine = null }) {
   // init (admin edit): { id, faculty_id, course, day, slot, subject, topic }
   const [fid, setFid] = useState(init ? String(init.faculty_id) : '');
   const fm = faculty?.find((x) => String(x.id) === fid);
@@ -27,6 +28,10 @@ export default function FacultyClassForm({ courses: allCourses, subjects, today,
   const [day, setDay] = useState(init?.day || today);
   const c = courses.find((x) => String(x.id) === cid);
   const okDay = c && c.days.includes(dowOf(day)) && day >= c.start && (!c.end || day <= c.end);
+  const [tf, setTf] = useState(init?.t_from || '');
+  const [tt, setTt] = useState(init?.t_to || '');
+  const span = tf && tt ? Math.round(((mins2(tt) - mins2(tf)) / 60) * 100) / 100 : 0;
+  const slotHint = c ? (c.slots || []).filter((s2) => !s2.days?.length || s2.days.includes(dowOf(day))).map((s2) => `${t12(s2.from)} – ${t12(s2.to)}`).join(' · ') : '';
   const [subj, setSubj] = useState(init ? (subjects.includes(init.subject) ? init.subject : '__other') : '');
   return (
     <Form action={action} submit={init ? "💾 திருத்தத்தைச் சேமி" : "✅ வருகையைப் பதிவு செய்"}>
@@ -50,17 +55,26 @@ export default function FacultyClassForm({ courses: allCourses, subjects, today,
       <label>பயிற்சி வகுப்பு (தேர்வு – இடம்) / Course <span className="req">*</span></label>
       <select name="course" required value={cid} onChange={(e) => setCid(e.target.value)} disabled={dists.length > 1 && !dist}>
         <option value="" disabled>{dists.length > 1 && !dist ? 'மாவட்டத்தைத் தேர்வு செய்த பின்' : 'தேர்வு செய்யவும்'}</option>
-        {courses.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
+        {mine?.length && courses.some((x) => mine.includes(x.id)) && courses.some((x) => !mine.includes(x.id)) ? <>
+          <optgroup label="நான் நடத்தும் வகுப்புகள்">{courses.filter((x) => mine.includes(x.id)).map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</optgroup>
+          <optgroup label="பிற பயிற்சி வகுப்புகள்">{courses.filter((x) => !mine.includes(x.id)).map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</optgroup>
+        </> : courses.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
       </select>
       {c && <p className="small muted" style={{ margin: '2px 0 0' }}>{c.exam && <>📚 <b>{c.exam}</b> · </>}📍 {c.place} · 📅 {c.days.map((d) => DN[d]).join(', ')}</p>}
       <label>வகுப்பு நடத்திய தேதி / Date <span className="req">*</span></label>
       <input type="date" name="day" required value={day} max={today} min={c?.start} onChange={(e) => setDay(e.target.value)} />
       {c && day && !okDay && <div className="err">இந்தத் தேதியில் ({DN[dowOf(day)]}) இந்த வகுப்பு நடைபெறுவதில்லை.</div>}
-      <label>வகுப்பு நேரம் / Time <span className="req">*</span></label>
-      <select name="slot" required defaultValue={init && String(init.course) === cid && init.day === day ? init.slot : ""} key={cid + day}>
-        <option value="" disabled>தேர்வு செய்யவும்</option>
-        {(c?.slots || []).filter((s) => !s.days?.length || s.days.includes(dowOf(day))).map((s) => <option key={s.from + s.to} value={`${s.from}-${s.to}`}>{t12(s.from)} – {t12(s.to)} ({hrs(s.from, s.to)} மணி)</option>)}
-      </select>
+      <div className="grid2" style={{ gap: 8 }}>
+        <div><label>தொடங்கிய நேரம் / Start <span className="req">*</span></label>
+          <input type="time" name="t_from" required value={tf} onChange={(e) => setTf(e.target.value)} /></div>
+        <div><label>முடிந்த நேரம் / End <span className="req">*</span></label>
+          <input type="time" name="t_to" required value={tt} onChange={(e) => setTt(e.target.value)} /></div>
+      </div>
+      {span > 0 ? <div className="small muted">இடைவெளி: {t12(tf)} – {t12(tt)} = {span} மணி</div> : tf && tt ? <div className="err">முடிந்த நேரம் தொடங்கிய நேரத்துக்குப் பின் இருக்க வேண்டும்.</div> : null}
+      {slotHint && <div className="small muted">🕒 அறிவிக்கப்பட்ட வகுப்பு நேரம்: {slotHint}</div>}
+      <label>மொத்தம் எத்தனை மணி நேரம் பயிற்சி வகுப்பு நடத்தினீர்கள்? / Hours taught <span className="req">*</span></label>
+      <input name="hrs" required inputMode="decimal" pattern="[0-9]+([.,][0-9]{1,2})?" maxLength={5} placeholder="எ.கா. 6 / 5.5 / 4 / 3" defaultValue={init?.hrs ?? ''} style={{ maxWidth: 160 }} />
+      <div className="small muted">இடைவேளை (மதிய உணவு போன்றவை) நீங்கலாக, உண்மையில் பாடம் நடத்திய மணி நேரம்.</div>
       <label>நடத்திய பாடம் / Subject <span className="req">*</span></label>
       <select name={subj === '__other' ? undefined : 'subject'} required value={subj} onChange={(e) => setSubj(e.target.value)}>
         <option value="" disabled>தேர்வு செய்யவும்</option>

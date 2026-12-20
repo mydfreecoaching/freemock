@@ -14,5 +14,9 @@ export async function POST(req) {
   }
   const r = await recordSession(f.id, b);
   if (r.error) return Response.json({ error: r.error }, { status: r.clash ? 409 : 400 });
+  // a class not in their list yet → add it (and its district) to the faculty member's classes
+  await sql`UPDATE faculty SET course_ids = array_append(COALESCE(course_ids, '{}'), ${Number(b.course)}::int) WHERE id=${f.id} AND NOT (${Number(b.course)}::int = ANY(COALESCE(course_ids, '{}')))`;
+  await sql`UPDATE faculty SET teach_districts = array_append(COALESCE(teach_districts, '{}'), d.dist)
+    FROM (SELECT COALESCE(district, 'MYD') dist FROM coaching_courses WHERE id=${Number(b.course)}) d WHERE faculty.id=${f.id} AND NOT (d.dist = ANY(COALESCE(teach_districts, '{}')))`;
   return Response.json({ message: '✅ வருகை பதிவு செய்யப்பட்டது.', reload: true });
 }
