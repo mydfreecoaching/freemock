@@ -864,3 +864,5 @@ tr.hl td{background:#fff6d6} .g4m-x th{vertical-align:bottom} .g4m-x td.num a{fo
 .fac-edit{margin:6px 0}.fac-edit>summary{cursor:pointer;color:var(--accent,#1a5fd0);font-size:.9em}.fac-edit[open]{background:rgba(127,127,127,.06);padding:8px;border-radius:8px}
 td.nowrap{white-space:nowrap}
 .tdc-d{margin:6px 0 4px;padding:6px 8px;border-left:3px solid var(--brand,#0b57d0);background:rgba(127,127,127,.05);border-radius:6px}
+.fac-dtabs{display:flex;gap:8px;flex-wrap:nowrap}.fac-dtabs .tab{flex:1;text-align:center;font-size:1em;padding:10px 8px;white-space:nowrap}
+.grid2>*{min-width:0}
