@@ -1,12 +1,12 @@
 import Form from './Form';
 import PhotoInput from './PhotoInput';
+import TeachDistrictCourses from './TeachDistrictCourses';
 
 /** Admin: edit a faculty member's profile, subjects and the coaching classes (venues) they teach. Server-rendered, prefilled. */
 export default function AdminFacultyEdit({ f, subjects, courses, photoUrl = null }) {
   const mine = String(f.subjects || '').split(';').map((x) => x.trim()).filter(Boolean);
   const listed = new Set(subjects.map((s) => s.name));
   const other = mine.filter((x) => !listed.has(x)).join('; ');
-  const ids = new Set(f.course_ids || []);
   return (
     <details className="fac-edit">
       <summary>✏️ விவரங்களைத் திருத்து / Edit details</summary>
@@ -25,8 +25,7 @@ export default function AdminFacultyEdit({ f, subjects, courses, photoUrl = null
           <div><label>மாவட்டம்</label><select name="district" defaultValue={f.district || ''}><option value="">—</option><option value="MYD">மயிலாடுதுறை</option><option value="NGP">நாகப்பட்டினம்</option><option value="TVR">திருவாரூர்</option><option value="OTH">இதர</option></select></div>
           <div><label>மின்னஞ்சல்</label><input name="email" type="email" maxLength={120} defaultValue={f.email || ''} /></div>
         </div>
-        <label>📍 பாடம் நடத்தும் பயிற்சி வகுப்புகள் / இடங்கள்</label>
-        <div className="src-list">{courses.map((c) => <label key={c.id} className="choice"><input type="checkbox" name="courses" value={c.id} defaultChecked={ids.has(c.id)} /> {c.name}{!c.active && <span className="muted"> (நிறுத்தப்பட்டது)</span>}</label>)}</div>
+        <TeachDistrictCourses courses={courses} districts={f.teach_districts || (['MYD', 'TVR'].includes(f.district) ? [f.district] : [])} selected={f.course_ids || []} required={false} />
         <label>📚 நடத்தும் பாடங்கள்</label>
         <div className="src-list">{subjects.map((s) => <label key={s.id} className="choice"><input type="checkbox" name="subjects" value={s.name} defaultChecked={mine.includes(s.name)} /> {s.name}</label>)}</div>
         <input name="subjects_other" maxLength={200} placeholder="பிற பாடங்கள் (இருந்தால்)" defaultValue={other} />
