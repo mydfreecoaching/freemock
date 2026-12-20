@@ -9,7 +9,7 @@ import FacultyClassForm from '@/components/FacultyClassForm';
 import PhotoInput from '@/components/PhotoInput';
 import TeachDistrictCourses from '@/components/TeachDistrictCourses';
 import { facultyWithProfile, facultyProfileMissing, facultyPhotoUrl, TD_NAME, courseDistrict } from '@/lib/facultyProfile';
-import { activeCourses, seedCourses, istToday, isoDay, dmy, t12, hours, DAY_NAMES, dow } from '@/lib/coaching';
+import { activeCourses, seedCourses, istToday, isoDay, dmy, t12, hours, sessHours, DAY_NAMES, dow } from '@/lib/coaching';
 export const dynamic = 'force-dynamic';
 
 const ST = { pending: ['காத்திருப்பு', 'upcoming'], approved: ['ஒப்புதல்', 'open'], rejected: ['நிராகரிப்பு', 'closed'] };
@@ -104,12 +104,13 @@ export default async function Faculty({ searchParams }) {
   const reqD = (await searchParams)?.d;
   const curD = myDists.includes(reqD) ? reqD : myDists[0] || '';
   // classes this faculty member teaches in (chosen at registration / below); none chosen yet → all
-  const courses = (myIds?.length ? allCourses.filter((c) => myIds.includes(c.id)) : allCourses).filter((c) => !curD || c.district === curD);
+  // every coaching class of the district is listed (a faculty member may take several; classes the admin adds later appear at once) – their own first
+  const courses = allCourses.filter((c) => !curD || c.district === curD).sort((a, b) => Number(!!myIds?.includes(b.id)) - Number(!!myIds?.includes(a.id)));
   const mine = await sql`SELECT s.*, to_char(s.day,'YYYY-MM-DD') d, c.name course, s.created_at > now() - interval '2 days' AS can_del
     FROM faculty_sessions s JOIN coaching_courses c ON c.id=s.course_id WHERE s.faculty_id=${f.id} AND (${curD} = '' OR COALESCE(c.district, 'MYD') = ${curD}) ORDER BY s.day DESC, s.t_from DESC LIMIT 60`;
   const todays = await sql`SELECT s.t_from, s.t_to, s.subject, f.name, c.name course FROM faculty_sessions s JOIN faculty f ON f.id=s.faculty_id JOIN coaching_courses c ON c.id=s.course_id
     WHERE s.day=${today} AND (${curD} = '' OR COALESCE(c.district, 'MYD') = ${curD}) ORDER BY c.name, s.t_from`;
-  const myHours = mine.reduce((t, s) => t + hours(s.t_from, s.t_to), 0);
+  const myHours = mine.reduce((t, s) => t + sessHours(s), 0);
   const exams = await getExams(true); const EX = examMap(exams);
   const subs = await sql`SELECT id, category, kind, title, n, status, admin_note, created_at, test_id FROM submissions WHERE faculty_id=${f.id} ORDER BY created_at DESC LIMIT 100`;
   return (
@@ -127,10 +128,10 @@ export default async function Faculty({ searchParams }) {
         <div className="card">
           <h2>🧑‍🏫 வகுப்பு வருகைப் பதிவு / Record a class{curD && <span className="small muted"> – {TD_NAME[curD]}</span>}</h2>
           {courses.length === 0 ? <p className="muted">{curD ? `${TD_NAME[curD]} மாவட்டத்தில் நீங்கள் தேர்வு செய்த பயிற்சி வகுப்புகள் இல்லை – கீழே "நான் பாடம் நடத்தும் மாவட்டங்கள் / பயிற்சி வகுப்புகள்" பகுதியில் தேர்வு செய்யவும்.` : 'Admin இன்னும் பயிற்சி வகுப்புகளைச் சேர்க்கவில்லை.'}</p>
-            : <FacultyClassForm courses={courses} subjects={(await getSubjects()).map((s) => s.name)} today={today} />}
+            : <FacultyClassForm courses={courses} mine={myIds || []} subjects={(await getSubjects()).map((s) => s.name)} today={today} />}
           <p className="small muted">ஒரு வகுப்பின் ஒரு நேரத்துக்கு ஒரு நாளில் ஒரு பயிற்றுநர் மட்டுமே பதிவிட முடியும். ஏற்கனவே பதிவாகியிருந்தால், யார் பதிவிட்டார் என்பது காட்டப்பட்டு Admin-க்குத் தெரிவிக்கப்படும்.</p>
           <details open={!myIds?.length} style={{ marginTop: 8 }}>
-            <summary className="small"><b>📍 நான் பாடம் நடத்தும் மாவட்டங்கள் / பயிற்சி வகுப்புகள்</b> ({(me.teach_districts || []).map((d) => TD_NAME[d]).join(' · ') || '—'}{myIds?.length ? ` – ${courses.map((c) => c.place.split(',')[0]).join(' · ')}` : ''})</summary>
+            <summary className="small"><b>📍 நான் பாடம் நடத்தும் மாவட்டங்கள் / பயிற்சி வகுப்புகள்</b> ({(me.teach_districts || []).map((d) => TD_NAME[d]).join(' · ') || '—'}{myIds?.length ? ` – ${allCourses.filter((c) => myIds.includes(c.id)).map((c) => c.place.split(",")[0]).join(" · ")}` : ""})</summary>
             <Form action="/api/faculty/courses" submit="சேமி">
               <p className="small muted" style={{ margin: '4px 0' }}>தேர்வு செய்த வகுப்புகள் மட்டுமே வருகைப் பதிவில் காட்டப்படும்.</p>
               <TeachDistrictCourses courses={openCourses} districts={me.teach_districts || []} selected={myIds || []} />
@@ -143,7 +144,7 @@ export default async function Faculty({ searchParams }) {
           <h2 style={{ marginTop: 14 }}>நான் நடத்திய வகுப்புகள் <span className="small muted">({mine.length} · {Math.round(myHours * 100) / 100} மணி)</span></h2>
           {mine.length === 0 ? <p className="muted">இன்னும் இல்லை.</p> : <div className="tablewrap"><table className="small">
             <thead><tr><th>தேதி</th><th>வகுப்பு</th><th>நேரம்</th><th>பாடம் / பகுதி</th><th></th></tr></thead>
-            <tbody>{mine.map((s) => <tr key={s.id}><td>{dmy(s.d)} <span className="muted">{DAY_NAMES[dow(s.d)]}</span></td><td>{s.course}</td><td>{t12(s.t_from)}–{t12(s.t_to)}</td><td>{s.subject}<div className="muted">{s.topic}</div></td>
+            <tbody>{mine.map((s) => <tr key={s.id}><td>{dmy(s.d)} <span className="muted">{DAY_NAMES[dow(s.d)]}</span></td><td>{s.course}</td><td>{t12(s.t_from)}–{t12(s.t_to)}<div className="muted">{sessHours(s)} மணி</div></td><td>{s.subject}<div className="muted">{s.topic}</div></td>
               <td>{s.can_del && <Form action="/api/faculty/class" submit="நீக்கு" confirm="இந்தப் பதிவை நீக்கவா?" className="inline-form"><input type="hidden" name="delete" value={s.id} /></Form>}</td></tr>)}</tbody>
           </table></div>}
         </div>

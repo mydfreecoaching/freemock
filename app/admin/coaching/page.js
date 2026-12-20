@@ -5,7 +5,7 @@ import { fmt } from '@/lib/util';
 import Form from '@/components/Form';
 import CourseForm from '@/components/CourseForm';
 import { attVenues } from '@/lib/attendance';
-import { seedCourses, sessionList, daysText, slotLabel, t12, dmy, hours, DAY_NAMES, dow, istToday, activeCourses, isoDay } from '@/lib/coaching';
+import { seedCourses, sessionList, daysText, slotLabel, t12, dmy, hours, sessHours, DAY_NAMES, dow, istToday, activeCourses, isoDay } from '@/lib/coaching';
 import { courseDistrict, facultyInDistrict, TEACH_DISTRICTS } from '@/lib/facultyProfile';
 import { getSubjects } from '@/lib/subjects';
 import FacultyClassForm from '@/components/FacultyClassForm';
@@ -49,7 +49,7 @@ export default async function AdminCoaching({ searchParams }) {
   const unseen = clashes.filter((x) => !x.seen).length;
   const venues = ['MYD', 'TVR'].flatMap((d) => attVenues(d));
   const places = [...new Set(venues.map((v) => v.title))];
-  const total = rows.reduce((t, r) => t + hours(r.t_from, r.t_to), 0);
+  const total = rows.reduce((t, r) => t + sessHours(r), 0);
   const qs = (o) => new URLSearchParams(Object.entries({ ...f, ...o }).filter(([, v]) => v)).toString();
   return (
     <>
@@ -89,7 +89,7 @@ export default async function AdminCoaching({ searchParams }) {
         <div className="row" style={{ justifyContent: 'space-between' }}><h2 style={{ margin: 0 }}>✏️ வருகைப் பதிவைத் திருத்து / Edit class record</h2><a href={`?${qs({})}`}>✕ மூடு</a></div>
         <p className="small muted">பயிற்றுநர், பயிற்சி வகுப்பு (இடம்), தேதி, நேரம், பாடம், பாடப்பகுதி – எதை வேண்டுமானாலும் மாற்றிச் சேமிக்கலாம்.</p>
         <FacultyClassForm faculty={editFac.map((x) => ({ ...x, course_ids: x.course_ids || [] }))} courses={editCourses} subjects={subjectNames} today={istToday()} action="/api/admin/coaching"
-          init={{ id: ed.id, faculty_id: ed.faculty_id, course: ed.course_id, day: ed.d, slot: `${ed.t_from}-${ed.t_to}`, subject: ed.subject, topic: ed.topic || '' }} />
+          init={{ id: ed.id, faculty_id: ed.faculty_id, course: ed.course_id, day: ed.d, t_from: ed.t_from, t_to: ed.t_to, hrs: ed.hrs != null ? Number(ed.hrs) : '', subject: ed.subject, topic: ed.topic || '' }} />
       </div>}
       <div className="card">
         <h2 style={{ marginTop: 0 }}>📋 பயிற்றுநர் வருகை / Faculty attendance</h2>
@@ -109,7 +109,7 @@ export default async function AdminCoaching({ searchParams }) {
           <thead><tr><th>தேதி</th><th>வகுப்பு</th><th>பயிற்றுநர்</th><th>பாடம்</th><th>பாடப்பகுதி</th><th>நேரம்</th><th className="num">மணி</th><th></th></tr></thead>
           <tbody>{rows.map((r) => (
             <tr key={r.id} className={r.id === editId ? 'hl' : ''}><td>{dmy(r.d)} <span className="muted">{DAY_NAMES[dow(r.d)]}</span></td><td>{r.course}</td><td><b>{r.faculty}</b>{r.by_admin && <span className="pill" title="Admin பதிவு செய்தது"> Admin</span>}</td><td>{r.subject}</td><td>{r.topic}</td>
-              <td>{t12(r.t_from)} – {t12(r.t_to)}</td><td className="num">{hours(r.t_from, r.t_to)}</td>
+              <td>{t12(r.t_from)} – {t12(r.t_to)}</td><td className="num">{sessHours(r)}</td>
               <td className="nowrap"><a className="btn alt sm" href={`?${qs({ edit: r.id })}#edit`}>✏️ திருத்து</a> <Form action="/api/admin/coaching" submit="நீக்கு" confirm="இந்த வருகைப் பதிவை நீக்கவா?" className="inline-form"><input type="hidden" name="action" value="del_session" /><input type="hidden" name="id" value={r.id} /></Form></td></tr>
           ))}</tbody>
         </table></div>}
