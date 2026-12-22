@@ -12,8 +12,13 @@ export default async function AdminG4Offline({ searchParams }) {
   if (!(await isAdmin())) redirect('/admin');
   const sp = await searchParams;
   const f = { d: sp?.d === 'MYD' ? 'MYD' : 'TVR', a: ['yes', 'no', 'none', 'nocentre'].includes(sp?.a) ? sp.a : 'yes', g: ['yes', 'no'].includes(sp?.g) ? sp.g : '',
-    c: /^(TVR|MYD)\d$/.test(sp?.c || '') ? sp.c : '', v: /^[A-Z0-9_]{2,20}$/.test(sp?.v || '') ? sp.v : '' };
-  const { cols, matrix, colTotals, grand, regTotal, noCentre, list, counts } = await g4OffList(f);
+    c: /^(TVR|MYD)\d$/.test(sp?.c || '') ? sp.c : '', v: /^[A-Z0-9_]{2,20}$/.test(sp?.v || '') ? sp.v : '',
+    from: /^\d{4}-\d{2}-\d{2}$/.test(sp?.from || '') ? sp.from : '', to: /^\d{4}-\d{2}-\d{2}$/.test(sp?.to || '') ? sp.to : '' };
+  const { cols, matrix, colTotals, grand, regTotal, noCentre, list, counts, byDay } = await g4OffList(f);
+  const today = new Date(Date.now() + 5.5 * 3600e3).toISOString().slice(0, 10);
+  const yday = new Date(Date.now() + 5.5 * 3600e3 - 864e5).toISOString().slice(0, 10);
+  const dmy = (x) => x.split('-').reverse().join('.');
+  const period = f.from || f.to ? (f.from === f.to ? dmy(f.from) : `${f.from ? dmy(f.from) : 'தொடக்கம்'} முதல் ${f.to ? dmy(f.to) : 'இன்று'} வரை`) : '';
   const qs = (o) => new URLSearchParams(Object.entries({ ...f, ...o }).filter(([, v]) => v)).toString();
   const dName = G4M_TABS.find(([k]) => k === f.d)[1];
   const vTitle = f.v ? (matrix.find((r) => r.key === f.v)?.title || VENUE_LABEL(f.v)) : '';
@@ -24,10 +29,22 @@ export default async function AdminG4Offline({ searchParams }) {
         <div className="row" style={{ gap: 8 }}><a className="btn" href={`/api/admin/g4-offline?${qs({})}`}>⬇ Excel</a><a className="btn alt" href="/admin">← Admin</a></div>
       </div>
       <nav className="tabs">
-        {G4M_TABS.map(([k, l]) => <a key={k} className={`tab ${f.d === k ? 'on' : ''}`} href={`?${new URLSearchParams({ d: k })}`}>{l} மாவட்டம்</a>)}
+        {G4M_TABS.map(([k, l]) => <a key={k} className={`tab ${f.d === k ? 'on' : ''}`} href={`?${new URLSearchParams({ d: k, ...(f.from ? { from: f.from } : {}), ...(f.to ? { to: f.to } : {}) })}`}>{l} மாவட்டம்</a>)}
       </nav>
       <div className="card">
-        <h2 style={{ marginTop: 0 }}>{dName} மாவட்டம் – பயிற்சி இடம் × நேரடித் தேர்வு மையம்</h2>
+        <form className="row" style={{ gap: 8, flexWrap: 'wrap', alignItems: 'flex-end' }}>
+          <input type="hidden" name="d" value={f.d} />
+          <div><label>விருப்பம் தெரிவித்த நாள் – முதல்</label><input type="date" name="from" defaultValue={f.from} /></div>
+          <div><label>வரை</label><input type="date" name="to" defaultValue={f.to} /></div>
+          <button className="btn">காட்டு</button>
+          <a className="btn alt" href={`?${new URLSearchParams({ d: f.d, from: today, to: today })}`}>இன்று</a>
+          <a className="btn alt" href={`?${new URLSearchParams({ d: f.d, from: yday, to: yday })}`}>நேற்று</a>
+          {period && <a className="btn alt" href={`?${new URLSearchParams({ d: f.d })}`}>✕ அனைத்து நாட்களும்</a>}
+        </form>
+        <p className="small muted" style={{ margin: '6px 0 0' }}>{period ? <>📅 <b>{period}</b> விருப்பம் தெரிவித்தவர்கள் / மையத்தை மாற்றியவர்கள் மட்டும் கீழே கணக்கிடப்படுகின்றனர் (கடைசியாகப் பதில் அளித்த / மாற்றிய நாள்).</> : 'தேதி தேர்வு செய்யாவிட்டால் அனைத்து நாட்களும் கணக்கிடப்படும்.'}</p>
+      </div>
+      <div className="card">
+        <h2 style={{ marginTop: 0 }}>{dName} மாவட்டம் – பயிற்சி இடம் × நேரடித் தேர்வு மையம்{period && <span className="small muted"> · {period}</span>}</h2>
         <p className="small muted" style={{ marginTop: 0 }}>🗓️ {G4M_DATES.join(', ')} · இடது: மாணவர் பதிவு செய்த பயிற்சி இடம் · மேலே: அவர் தேர்வு செய்த நேரடித் தேர்வு மையம் · வலது / கீழ்: மொத்தம். எண்ணை அழுத்தினால் அந்த மாணவர்களின் பட்டியல்.</p>
         <div className="tablewrap"><table className="small g4m-x">
           <thead><tr><th>#</th><th>பயிற்சி இடம் ↓ / தேர்வு மையம் →</th><th className="num">பயிற்சியில் பதிவு செய்தவர்கள்</th>
@@ -47,6 +64,14 @@ export default async function AdminG4Offline({ searchParams }) {
           {dName} மாவட்ட மாணவர்களில்: <a href={`?${qs({ a: 'no', c: '', v: '' })}`}>கலந்துகொள்ள இயலாது <b>{counts.no}</b></a> · <a href={`?${qs({ a: 'none', c: '', v: '' })}`}>இன்னும் பதில் அளிக்காதவர் <b>{counts.none}</b></a>
           {noCentre > 0 && <> · <a href={`?${qs({ a: 'nocentre', c: '', v: '' })}`}>"ஆம்" சொல்லி மையம் தேர்வு செய்யாதவர் <b>{noCentre}</b></a></>} (இவர்களிடம் அடுத்த உள்நுழைவில் கேட்கப்படும்)
         </p>
+      </div>
+      <div className="card">
+        <h2 style={{ marginTop: 0 }}>📅 தேதி வாரியாக – மையம் தேர்வு செய்தவர்கள்</h2>
+        {byDay.length === 0 ? <p className="muted">இந்தக் காலத்தில் யாரும் மையம் தேர்வு செய்யவில்லை.</p> : <div className="tablewrap"><table className="small g4m-x">
+          <thead><tr><th>தேதி</th>{cols.map((o) => <th key={o.code} className="num">{o.place}</th>)}<th className="num">மொத்தம்</th></tr></thead>
+          <tbody>{byDay.map((r) => <tr key={r.day}><td style={{ whiteSpace: 'nowrap' }}><a href={`?${qs({ from: r.day, to: r.day })}`}>{dmy(r.day)}</a></td>{r.cells.map((n, j) => <td key={j} className="num">{n || <span className="muted">0</span>}</td>)}<td className="num"><b>{r.total}</b></td></tr>)}</tbody>
+          <tfoot><tr className="tot"><td>மொத்தம்</td>{cols.map((o, j) => <td key={o.code} className="num"><b>{byDay.reduce((t, r) => t + r.cells[j], 0)}</b></td>)}<td className="num"><b>{byDay.reduce((t, r) => t + r.total, 0)}</b></td></tr></tfoot>
+        </table></div>}
       </div>
       <nav className="tabs">
         {[['yes', '✅ மையம் தேர்வு செய்தவர்'], ['nocentre', 'மையம் தேர்வு செய்யாதவர்'], ['no', 'கலந்துகொள்ள இயலாது'], ['none', 'பதில் அளிக்காதவர்']].map(([k, l]) => <a key={k} className={`tab ${f.a === k ? 'on' : ''}`} href={`?${qs({ a: k, ...(k === 'yes' ? {} : { c: '' }) })}`}>{l}</a>)}
