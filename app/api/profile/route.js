@@ -1,11 +1,11 @@
-import { PREFIX } from '@/lib/util';
+import { PREFIX, REG_DISTRICTS } from '@/lib/util';
 import { cxFields, saveCx } from '@/lib/centralExams';
 import { g4OffField } from '@/lib/g4Offline';
 import { classSourceFields } from '@/lib/classSource';
 import { studyFields } from '@/lib/study';
 import { sql, ensureSchema } from '@/lib/db';
 import { studentId, setPhotoSkip, photoSkipActive } from '@/lib/auth';
-import { profileFields, venueFields, g4Fields, g2Fields } from '@/lib/profile';
+import { profileFields, venueFields, g4Fields, g2Fields, validMobile, validDob } from '@/lib/profile';
 import { parsePhoto, savePhoto } from '@/lib/photo';
 
 export async function POST(req) {
@@ -16,7 +16,26 @@ export async function POST(req) {
   const pf = profileFields(b);
   if (pf.error) return Response.json({ error: pf.error }, { status: 400 });
   const v = pf.values;
-  const [st] = await sql`SELECT district, district_other FROM students WHERE id=${sid}`;
+  // basic details (name, mobile, DOB, district) – editable by the student; the registration number stays the same
+  let st;
+  {
+    const [cur] = await sql`SELECT name, mobile, to_char(dob, 'YYYY-MM-DD') dob, district, district_other FROM students WHERE id=${sid}`;
+    const name = b.name === undefined ? cur.name : String(b.name || '').trim().replace(/\s+/g, ' ');
+    const mobile = b.mobile === undefined ? cur.mobile : String(b.mobile || '').trim();
+    const dob = b.dob === undefined ? cur.dob : String(b.dob || '');
+    const district = b.district === undefined ? cur.district : String(b.district || '');
+    if (name.length < 2 || name.length > 80 || !/\p{L}/u.test(name)) return Response.json({ error: 'பெயரைச் சரியாக உள்ளிடவும் / Enter your name.' }, { status: 400 });
+    if (!validMobile(mobile)) return Response.json({ error: '10 இலக்க கைபேசி எண்ணைச் சரியாக உள்ளிடவும் / Enter a valid 10-digit mobile number.' }, { status: 400 });
+    if (!validDob(dob)) return Response.json({ error: 'பிறந்த தேதியைச் சரியாக உள்ளிடவும் (DD/MM/YYYY) / Enter a valid date of birth.' }, { status: 400 });
+    if (!REG_DISTRICTS.some((d) => d[0] === district) && district !== cur.district) return Response.json({ error: 'மாவட்டத்தைத் தேர்வு செய்யவும் / Select your district.' }, { status: 400 });
+    const other = PREFIX[district] === 'OTH' ? String(b.district_other ?? cur.district_other ?? '').replace(/\s+/g, ' ').trim().slice(0, 60) : null;
+    if (PREFIX[district] === 'OTH' && other.length < 2) return Response.json({ error: 'உங்கள் மாவட்டத்தின் பெயரை உள்ளிடவும் / Type your district.' }, { status: 400 });
+    if (mobile !== cur.mobile) {
+      const [dup] = await sql`SELECT 1 FROM students WHERE mobile=${mobile} AND id<>${sid}`;
+      if (dup) return Response.json({ error: 'இந்தக் கைபேசி எண்ணில் வேறொரு மாணவர் ஏற்கனவே பதிவு செய்துள்ளார் / This mobile number is already registered.' }, { status: 409 });
+    }
+    st = { name, mobile, dob, district, district_other: other };
+  }
   const vf = venueFields(b, st?.district);
   if (vf.error) return Response.json({ error: vf.error }, { status: 400 });
   const gf = b.g4 ? g4Fields(b, true) : g4Fields(b);
@@ -40,6 +59,7 @@ export async function POST(req) {
     if (!p && b.photo_now === 'no' && !k?.photo_skipped_at) { await sql`UPDATE students SET photo_skipped_at=now() WHERE id=${sid}`; await setPhotoSkip(); }
     else if (!p && !(b.photo_now === 'no' && (await photoSkipActive()))) return Response.json({ error: parsePhoto({}).error }, { status: 400 });
   }
+  await sql`UPDATE students SET name=${st.name}, mobile=${st.mobile}, dob=${st.dob}, district=${st.district}, district_other=${st.district_other} WHERE id=${sid}`;
   await sql`UPDATE students SET gender=${v.gender}, community=${v.community}, email=${v.email}, priority=${sql.json(v.priority)},
     priority_other=${v.priority_other}, qualification=${v.qualification} WHERE id=${sid}`;
   if (ph) await savePhoto(sid, ph);
