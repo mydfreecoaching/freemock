@@ -29,7 +29,7 @@ export default function DistrictVenue({ districts = null, firstCount = 0, fixed 
     <>
       {districts && <>
         <label>மாவட்டம் / District <span className="req">*</span></label>
-        <select name="district" required defaultValue="" onChange={(e) => { const d = districts.find((x) => x[0] === e.target.value); setCode(d?.[2] || ''); setPick(''); setMode(''); }}>
+        <select name="district" required defaultValue={fixed?.code ? (districts.find((x) => x[2] === fixed.code)?.[0] || '') : ''} onChange={(e) => { const d = districts.find((x) => x[0] === e.target.value); setCode(d?.[2] || ''); setPick(''); setMode(''); }}>
           <option value="" disabled>தேர்வு செய்யவும்</option>
           {firstCount ? <>
             <optgroup label="மயிலாடுதுறை மண்டலம்">{districts.slice(0, firstCount).map(([ta, en]) => <option key={ta} value={ta}>{ta} – {en}</option>)}</optgroup>
