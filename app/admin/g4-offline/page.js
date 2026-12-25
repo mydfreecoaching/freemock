@@ -3,7 +3,7 @@ import { ensureSchema } from '@/lib/db';
 import { isAdmin } from '@/lib/auth';
 import { VENUE_LABEL } from '@/lib/venues';
 import { g4OffList, G4M_TABS } from '@/lib/g4OfflineList';
-import { G4M_LABEL, G4M_DATES } from '@/lib/g4Offline';
+import { G4M_LABEL, G4M_EXAMS, G4M_ORD, g4mEnded } from '@/lib/g4Offline';
 export const dynamic = 'force-dynamic';
 
 /** Admin: in-person TNPSC Group 4 mock tests – coaching venue × exam centre table for Thiruvarur / Mayiladuthurai. */
@@ -13,8 +13,10 @@ export default async function AdminG4Offline({ searchParams }) {
   const sp = await searchParams;
   const f = { d: sp?.d === 'MYD' ? 'MYD' : 'TVR', a: ['yes', 'no', 'none', 'nocentre'].includes(sp?.a) ? sp.a : 'yes', g: ['yes', 'no'].includes(sp?.g) ? sp.g : '',
     c: /^(TVR|MYD)\d$/.test(sp?.c || '') ? sp.c : '', v: /^[A-Z0-9_]{2,20}$/.test(sp?.v || '') ? sp.v : '',
+    e: G4M_EXAMS.some((x) => x.date === sp?.e) ? sp.e : '',
     from: /^\d{4}-\d{2}-\d{2}$/.test(sp?.from || '') ? sp.from : '', to: /^\d{4}-\d{2}-\d{2}$/.test(sp?.to || '') ? sp.to : '' };
-  const { cols, matrix, colTotals, grand, regTotal, noCentre, list, counts, byDay } = await g4OffList(f);
+  const { exam, cols, matrix, colTotals, grand, regTotal, noCentre, list, counts, byDay } = await g4OffList(f);
+  f.e = exam.date;
   const today = new Date(Date.now() + 5.5 * 3600e3).toISOString().slice(0, 10);
   const yday = new Date(Date.now() + 5.5 * 3600e3 - 864e5).toISOString().slice(0, 10);
   const dmy = (x) => x.split('-').reverse().join('.');
@@ -28,24 +30,27 @@ export default async function AdminG4Offline({ searchParams }) {
         <h1 style={{ margin: 0 }}>குரூப் 4 – நேரடி மாதிரித் தேர்வு / In-person Group 4 mock tests</h1>
         <div className="row" style={{ gap: 8 }}><a className="btn" href={`/api/admin/g4-offline?${qs({})}`}>⬇ Excel</a><a className="btn alt" href="/admin">← Admin</a></div>
       </div>
+      <nav className="tabs g4m-etabs">
+        {G4M_EXAMS.map((x) => <a key={x.date} className={`tab ${exam.date === x.date ? 'on' : ''}`} href={`?${new URLSearchParams({ d: f.d, e: x.date })}`}>{G4M_ORD[x.no]} தேர்வு · {x.label}{g4mEnded(x) ? ' ✔' : ''}</a>)}
+      </nav>
       <nav className="tabs">
-        {G4M_TABS.map(([k, l]) => <a key={k} className={`tab ${f.d === k ? 'on' : ''}`} href={`?${new URLSearchParams({ d: k, ...(f.from ? { from: f.from } : {}), ...(f.to ? { to: f.to } : {}) })}`}>{l} மாவட்டம்</a>)}
+        {G4M_TABS.map(([k, l]) => <a key={k} className={`tab ${f.d === k ? 'on' : ''}`} href={`?${new URLSearchParams({ d: k, e: f.e, ...(f.from ? { from: f.from } : {}), ...(f.to ? { to: f.to } : {}) })}`}>{l} மாவட்டம்</a>)}
       </nav>
       <div className="card">
         <form className="row" style={{ gap: 8, flexWrap: 'wrap', alignItems: 'flex-end' }}>
-          <input type="hidden" name="d" value={f.d} />
+          <input type="hidden" name="d" value={f.d} /><input type="hidden" name="e" value={f.e} />
           <div><label>விருப்பம் தெரிவித்த நாள் – முதல்</label><input type="date" name="from" defaultValue={f.from} /></div>
           <div><label>வரை</label><input type="date" name="to" defaultValue={f.to} /></div>
           <button className="btn">காட்டு</button>
-          <a className="btn alt" href={`?${new URLSearchParams({ d: f.d, from: today, to: today })}`}>இன்று</a>
-          <a className="btn alt" href={`?${new URLSearchParams({ d: f.d, from: yday, to: yday })}`}>நேற்று</a>
-          {period && <a className="btn alt" href={`?${new URLSearchParams({ d: f.d })}`}>✕ அனைத்து நாட்களும்</a>}
+          <a className="btn alt" href={`?${new URLSearchParams({ d: f.d, e: f.e, from: today, to: today })}`}>இன்று</a>
+          <a className="btn alt" href={`?${new URLSearchParams({ d: f.d, e: f.e, from: yday, to: yday })}`}>நேற்று</a>
+          {period && <a className="btn alt" href={`?${new URLSearchParams({ d: f.d, e: f.e })}`}>✕ அனைத்து நாட்களும்</a>}
         </form>
         <p className="small muted" style={{ margin: '6px 0 0' }}>{period ? <>📅 <b>{period}</b> விருப்பம் தெரிவித்தவர்கள் / மையத்தை மாற்றியவர்கள் மட்டும் கீழே கணக்கிடப்படுகின்றனர் (கடைசியாகப் பதில் அளித்த / மாற்றிய நாள்).</> : 'தேதி தேர்வு செய்யாவிட்டால் அனைத்து நாட்களும் கணக்கிடப்படும்.'}</p>
       </div>
       <div className="card">
-        <h2 style={{ marginTop: 0 }}>{dName} மாவட்டம் – பயிற்சி இடம் × நேரடித் தேர்வு மையம்{period && <span className="small muted"> · {period}</span>}</h2>
-        <p className="small muted" style={{ marginTop: 0 }}>🗓️ {G4M_DATES.join(', ')} · இடது: மாணவர் பதிவு செய்த பயிற்சி இடம் · மேலே: அவர் தேர்வு செய்த நேரடித் தேர்வு மையம் · வலது / கீழ்: மொத்தம். எண்ணை அழுத்தினால் அந்த மாணவர்களின் பட்டியல்.</p>
+        <h2 style={{ marginTop: 0 }}>{G4M_ORD[exam.no]} தேர்வு ({exam.label}) · {dName} மாவட்டம் – பயிற்சி இடம் × நேரடித் தேர்வு மையம்{period && <span className="small muted"> · {period}</span>}</h2>
+        <p className="small muted" style={{ marginTop: 0 }}>🗓️ இந்தத் தேர்வுக்குப் பதிவு செய்தவர்கள் மட்டும் · இடது: மாணவர் பதிவு செய்த பயிற்சி இடம் · மேலே: அவர் தேர்வு செய்த நேரடித் தேர்வு மையம் · வலது / கீழ்: மொத்தம். எண்ணை அழுத்தினால் அந்த மாணவர்களின் பட்டியல்.</p>
         <div className="tablewrap"><table className="small g4m-x">
           <thead><tr><th>#</th><th>பயிற்சி இடம் ↓ / தேர்வு மையம் →</th><th className="num">பயிற்சியில் பதிவு செய்தவர்கள்</th>
             {cols.map((o) => <th key={o.code} className="num">{o.place}<div className="muted" style={{ fontWeight: 400 }}>{o.name}</div></th>)}

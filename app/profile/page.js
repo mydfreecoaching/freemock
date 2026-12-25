@@ -15,6 +15,7 @@ import { cxAsked } from '@/lib/centralExams';
 import { g4Asking, g4AppNoAsking, g4Must } from '@/lib/venues';
 import { PREFIX, REG_DISTRICTS } from '@/lib/util';
 import { dobRange } from '@/lib/dob';
+import { g4mMine } from '@/lib/g4Offline';
 import DobInput from '@/components/DobInput';
 import { studentWithPhoto, photoUrl } from '@/lib/photo';
 export const dynamic = 'force-dynamic';
@@ -28,6 +29,7 @@ export default async function Profile({ searchParams }) {
   const sp = await searchParams;
   const missing = missingFields(me);
   const [dmin, dmax] = dobRange();
+  const g4mR = await g4mMine(sql, sid); // answer for the next in-person G4 mock test
   const [{ d: dobIso } = {}] = await sql`SELECT to_char(dob, 'YYYY-MM-DD') d FROM students WHERE id=${sid}`;
   const next = typeof sp?.next === 'string' && sp.next.startsWith('/') && !sp.next.startsWith('//') ? sp.next : '/dashboard';
   return (
@@ -47,7 +49,7 @@ export default async function Profile({ searchParams }) {
           <DobInput min={dmin} max={dmax} defaultValue={dobIso || ''} />
           <p className="small muted" style={{ margin: '4px 0 0' }}>⚠️ கைபேசி எண் அல்லது பிறந்த தேதியை மாற்றினால், அடுத்த முறை <b>புதிய கைபேசி எண் / பிறந்த தேதியுடன்</b> உள்நுழைய வேண்டும்.</p>
         </fieldset>
-        <DistrictVenue districts={REG_DISTRICTS} fixed={{ code: PREFIX[me.district], other: me.district_other || '' }} venue={me.coaching_venue || ''} guidance={me.guidance || []} source={me.class_source || []} sourceOther={me.class_source_other || ''} g4off={me.g4_offline ?? null} g4centre={me.g4_off_centre || ''} />
+        <DistrictVenue districts={REG_DISTRICTS} fixed={{ code: PREFIX[me.district], other: me.district_other || '' }} venue={me.coaching_venue || ''} guidance={me.guidance || []} source={me.class_source || []} sourceOther={me.class_source_other || ''} g4off={g4mR ? g4mR.attend : null} g4centre={g4mR?.attend ? g4mR.centre || '' : ''} />
         <StudentFields s={me} />
         <PhotoChoice current={me.has_photo ? photoUrl(me.id, me.photo_v) : null} allowLater={!me.photo_skipped_at} waived={me.photo_waived} />
         <G2Fields applied={me.g2_applied} appNo={me.g2_app_no || ''} hallTicket={me.g2_hall_ticket || ''} />
