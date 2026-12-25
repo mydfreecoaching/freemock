@@ -1,6 +1,6 @@
 import { PREFIX, REG_DISTRICTS } from '@/lib/util';
 import { cxFields, saveCx } from '@/lib/centralExams';
-import { g4OffField } from '@/lib/g4Offline';
+import { g4OffField, saveG4m } from '@/lib/g4Offline';
 import { classSourceFields } from '@/lib/classSource';
 import { studyFields } from '@/lib/study';
 import { sql, ensureSchema } from '@/lib/db';
@@ -67,7 +67,7 @@ export async function POST(req) {
     g2_applied=${g2.values.g2_applied}, g2_app_no=${g2.values.g2_app_no}, g2_hall_ticket=${g2.values.g2_hall_ticket},
     g2_ht_deferred_at=${g2.deferHall ? new Date() : null}, study_place=COALESCE(${sf.values.study_place}, study_place), study_note=${sf.values.study_note}, study_exams=${sf.values.study_exams}, study_exam_other=${sf.values.study_exam_other} WHERE id=${sid}`;
   if (cx.values) await saveCx(sql, sid, cx.values);
-  if (go.value !== undefined) await sql`UPDATE students SET g4_offline=${go.value}, g4_off_centre=${go.centre}, g4_offline_at=now() WHERE id=${sid}`;
+  await saveG4m(sql, sid, go);
   if (cs.values) await sql`UPDATE students SET class_source=${cs.values.class_source}, class_source_other=${cs.values.class_source_other} WHERE id=${sid}`;
   if (gf.values) await sql`UPDATE students SET g4_applied=${gf.values.g4_applied}, g4_app_no=${gf.values.g4_app_no}, g4_at=now() WHERE id=${sid}`;
   const next = typeof b.next === 'string' && b.next.startsWith('/') && !b.next.startsWith('//') ? b.next : '/dashboard';
