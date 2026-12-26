@@ -123,6 +123,7 @@ export default async function Dashboard({ searchParams }) {
       <RateClassCard sessions={me.coaching_venue ? await sessionsToRate(me.id) : []} />
       {attToday && <AttendanceCard venue={venueTitle(me.coaching_venue)} day={`${fmtDay(attToday)} (${dayName(attToday)})`} inAt={attMark?.in_at || null} outAt={attMark?.out_at || null} />}
       <GuidanceWa guidance={me.guidance} venue={me.coaching_venue} fresh={!!sp?.new} />
+      <a className="card ai-cta" href="/ai-practice"><b>🤖 AI பயிற்சி</b> – எந்தத் தலைப்பையும் தட்டச்சு செய்து உடனே பயிற்சித் தேர்வு எழுதுங்கள் (வினா, விடை, விளக்கம்) →</a>
       <CentralWa me={me} fresh={!!sp?.new} />
       <ExamNotices />
 

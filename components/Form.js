@@ -10,7 +10,7 @@ function toObj(fd) {
   return o;
 }
 
-export default function Form({ action, children, submit = 'சமர்ப்பி', redirect, onDone, confirm: confirmMsg, className }) {
+export default function Form({ action, children, submit = 'சமர்ப்பி', redirect, onDone, confirm: confirmMsg, className, busyText = '' }) {
   const [err, setErr] = useState('');
   const [ok, setOk] = useState('');
   const [busy, setBusy] = useState(false);
@@ -38,7 +38,7 @@ export default function Form({ action, children, submit = 'சமர்ப்ப
       {children}
       {err && <div className="err">{err}</div>}
       {ok && <div className="okmsg">{ok}</div>}
-      <div style={{ marginTop: 12 }}><button disabled={busy}>{busy ? 'காத்திருக்கவும்…' : submit}</button></div>
+      <div style={{ marginTop: 12 }}><button disabled={busy}>{busy ? busyText || 'காத்திருக்கவும்…' : submit}</button></div>
     </form>
   );
 }
