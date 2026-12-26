@@ -7,6 +7,7 @@ import { dobRange } from '@/lib/dob';
 import StudentFields from '@/components/StudentFields';
 import PhotoChoice from '@/components/PhotoChoice';
 import DobInput from '@/components/DobInput';
+import TypewritingFields from '@/components/TypewritingFields';
 import DistrictVenue from '@/components/DistrictVenue';
 import G4Fields from '@/components/G4Fields';
 import G2Fields from '@/components/G2Fields';
@@ -33,6 +34,7 @@ export default async function Register({ searchParams }) {
         <DobInput min={min} max={max} />
         <DistrictVenue districts={REG_DISTRICTS} cx />
         <StudentFields />
+        <TypewritingFields />
         <PhotoChoice />
         <G2Fields />
         <StudyFields />

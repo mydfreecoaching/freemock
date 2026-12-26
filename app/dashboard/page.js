@@ -17,6 +17,7 @@ import G4Prompt from '@/components/G4Prompt';
 import G2HallPrompt from '@/components/G2HallPrompt';
 import StudyPrompt from '@/components/StudyPrompt';
 import CentralExamPrompt from '@/components/CentralExamPrompt';
+import TypewritingPrompt from '@/components/TypewritingPrompt';
 import CentralWa from '@/components/CentralWa';
 import { cxAsked } from '@/lib/centralExams';
 import ClassSourcePrompt from '@/components/ClassSourcePrompt';
@@ -92,6 +93,7 @@ export default async function Dashboard({ searchParams }) {
     : g4mE && g4OffDistrict(me.district, me.district_other) && !g4mR && !sp?.new ? 'g4off'
     : !me.study_exams?.length ? 'study'
     : !me.cx_at && cxAsked(dc) ? 'cx'
+    : !me.typing_at ? 'tw'
     : (dc === 'TVR' || dc === 'MYD') && attendsClass(me.coaching_venue) && !me.class_source?.length ? 'source'
     : needClass && !sp?.new ? 'class'
     : g4AppNoAsking() && g4Pending(me) && !sp?.new ? 'g4' : null;
@@ -113,6 +115,7 @@ export default async function Dashboard({ searchParams }) {
       {prompt === 'district' && <OtherDistrictPrompt />}
       {prompt === 'hall' && <G2HallPrompt appNo={me.g2_app_no || ''} mandatory={hall === 'must'} />}
       {prompt === 'study' && <StudyPrompt />}
+      {prompt === 'tw' && <TypewritingPrompt />}
       {prompt === 'cx' && <CentralExamPrompt v={{ cx_interest: me.cx_interest, cx_exams: me.cx_exams, cx_apps: me.cx_apps, cx_none: me.cx_none }} district={dc} />}
       {prompt === 'source' && <ClassSourcePrompt venue={venueTitle(me.coaching_venue)} />}
       {prompt === 'class' && <ClassInfoPrompt district={me.district} venues={attVenues(PREFIX[me.district])} />}
