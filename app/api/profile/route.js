@@ -1,5 +1,6 @@
 import { PREFIX, REG_DISTRICTS } from '@/lib/util';
 import { cxFields, saveCx } from '@/lib/centralExams';
+import { twFields, saveTw } from '@/lib/typewriting';
 import { g4OffField, saveG4m } from '@/lib/g4Offline';
 import { classSourceFields } from '@/lib/classSource';
 import { studyFields } from '@/lib/study';
@@ -47,6 +48,8 @@ export async function POST(req) {
   const go = g4OffField(b, st?.district, st?.district_other);
   if (go.error) return Response.json({ error: go.error }, { status: 400 });
   const cx = cxFields(b, PREFIX[st?.district]);
+  const tw = b.tw_done !== undefined ? twFields(b) : { values: null };
+  if (tw.error) return Response.json({ error: tw.error }, { status: 400 });
   if (cx.error) return Response.json({ error: cx.error }, { status: 400 });
   const sf = studyFields(b);
   if (sf.error) return Response.json({ error: sf.error }, { status: 400 });
@@ -67,6 +70,7 @@ export async function POST(req) {
     g2_applied=${g2.values.g2_applied}, g2_app_no=${g2.values.g2_app_no}, g2_hall_ticket=${g2.values.g2_hall_ticket},
     g2_ht_deferred_at=${g2.deferHall ? new Date() : null}, study_place=COALESCE(${sf.values.study_place}, study_place), study_note=${sf.values.study_note}, study_exams=${sf.values.study_exams}, study_exam_other=${sf.values.study_exam_other} WHERE id=${sid}`;
   if (cx.values) await saveCx(sql, sid, cx.values);
+  if (tw.values) await saveTw(sql, sid, tw.values);
   await saveG4m(sql, sid, go);
   if (cs.values) await sql`UPDATE students SET class_source=${cs.values.class_source}, class_source_other=${cs.values.class_source_other} WHERE id=${sid}`;
   if (gf.values) await sql`UPDATE students SET g4_applied=${gf.values.g4_applied}, g4_app_no=${gf.values.g4_app_no}, g4_at=now() WHERE id=${sid}`;

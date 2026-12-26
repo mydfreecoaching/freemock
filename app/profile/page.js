@@ -11,6 +11,7 @@ import G4Fields from '@/components/G4Fields';
 import G2Fields from '@/components/G2Fields';
 import StudyFields from '@/components/StudyFields';
 import CentralExamFields from '@/components/CentralExamFields';
+import TypewritingFields from '@/components/TypewritingFields';
 import { cxAsked } from '@/lib/centralExams';
 import { g4Asking, g4AppNoAsking, g4Must } from '@/lib/venues';
 import { PREFIX, REG_DISTRICTS } from '@/lib/util';
@@ -54,6 +55,7 @@ export default async function Profile({ searchParams }) {
         <PhotoChoice current={me.has_photo ? photoUrl(me.id, me.photo_v) : null} allowLater={!me.photo_skipped_at} waived={me.photo_waived} />
         <G2Fields applied={me.g2_applied} appNo={me.g2_app_no || ''} hallTicket={me.g2_hall_ticket || ''} />
         <StudyFields note={me.study_note || ''} exams={me.study_exams || []} examOther={me.study_exam_other || ''} />
+        <TypewritingFields done={me.typing_done ?? null} quals={me.typing_quals || []} />
         {cxAsked(PREFIX[me.district]) && <CentralExamFields v={me} district={PREFIX[me.district] || ""} />}
         {(g4Asking() || g4AppNoAsking() || me.g4_applied != null) && <G4Fields applied={me.g4_applied} appNo={me.g4_app_no || ''} optional={!g4Asking() && !g4Must(me)} />}
       </Form>
