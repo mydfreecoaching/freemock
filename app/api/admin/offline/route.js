@@ -13,8 +13,9 @@ export async function POST(req) {
   if (b.action === 'add') {
     const [t] = await sql`SELECT * FROM tests WHERE id=${Number(b.test_id)}`;
     if (!t) return bad('தேர்வு இல்லை.');
-    const reg = String(b.reg_no || '').trim().toUpperCase();
-    const [s] = await sql`SELECT id, name FROM students WHERE ${reg} IN (reg_no, old_reg_no) OR mobile=${reg} LIMIT 1`;
+    const reg = String(b.reg_no || '').replace(/\s+/g, '').toUpperCase();
+    const [s] = await sql`SELECT id, name FROM students WHERE ${reg} IN (reg_no, old_reg_no) OR mobile=${reg}
+      OR upper(regexp_replace(COALESCE(g4_app_no, ''), '\s', '', 'g'))=${reg} ORDER BY (${reg} IN (reg_no, old_reg_no)) DESC LIMIT 1`;
     if (!s) return bad('இந்தப் பதிவு எண் / கைபேசி எண்ணில் மாணவர் இல்லை.');
     const lim = await scoreLimits(t);
     const cn = Number(b.correct);
