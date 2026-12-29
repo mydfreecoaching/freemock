@@ -11,7 +11,7 @@ const cellText = (v) => {
 };
 
 /**
- * Admin: upload paper-test results of one test from Excel (Reg No or mobile | Correct; optional Wrong column –
+ * Admin: upload paper-test results of one test from Excel (Reg No, mobile or TNPSC Group 4 application no. | Correct; optional Wrong column –
  * when there is none, all other questions count as wrong, as on the paper score sheet).
  * Every valid row is saved as an office entry and joins the rankings at once; rows with problems are listed and skipped.
  */
@@ -32,7 +32,7 @@ export async function POST(req) {
   const hdr = {};
   ws.getRow(1).eachCell((c, i) => { hdr[i] = cellText(c.value).toLowerCase(); });
   const col = (re, def) => Number(Object.keys(hdr).find((i) => re.test(hdr[i]))) || def;
-  const cReg = col(/பதிவு|reg|mobile|கைபேசி/, 2), cOk = col(/சரி|correct/, 3), cBad = col(/தவறான|wrong/, 0);
+  const cReg = col(/பதிவு|reg|mobile|கைபேசி|விண்ணப்ப|appl/, 2), cOk = col(/சரி|correct/, 3), cBad = col(/தவறான|wrong/, 0);
   const rows = [];
   ws.eachRow((row, n) => {
     if (n === 1) return; // header
@@ -49,8 +49,12 @@ export async function POST(req) {
   for (const r of rows) {
     const bad = (m) => errs.push(`வரி ${r.n} (${r.reg || '—'}): ${m}`);
     if (!r.reg) { bad('பதிவு எண் இல்லை'); continue; }
-    const [s] = await sql`SELECT id, name FROM students WHERE ${r.reg} IN (reg_no, old_reg_no) OR mobile=${r.reg} LIMIT 1`;
-    if (!s) { bad('இந்தப் பதிவு எண் / கைபேசி எண்ணில் மாணவர் இல்லை'); continue; }
+    // a student is found by registration no., mobile, or TNPSC Group 4 application no.
+    const matches = await sql`SELECT id, name FROM students WHERE ${r.reg} IN (reg_no, old_reg_no) OR mobile=${r.reg}
+      OR upper(regexp_replace(COALESCE(g4_app_no, ''), '\s', '', 'g'))=${r.reg} LIMIT 2`;
+    if (matches.length > 1) { bad('இந்த எண் ஒன்றுக்கு மேற்பட்ட மாணவர்களுக்கு உள்ளது – பதிவு எண்ணைப் பயன்படுத்தவும்'); continue; }
+    const [s] = matches;
+    if (!s) { bad('இந்தப் பதிவு எண் / கைபேசி எண் / குரூப் 4 விண்ணப்ப எண்ணில் மாணவர் இல்லை'); continue; }
     if (seen.has(s.id)) { bad('இதே மாணவர் கோப்பில் மீண்டும் வருகிறார் – முதல் வரி மட்டும் எடுக்கப்பட்டது'); continue; }
     seen.add(s.id);
     // the score sheet records only correct answers – every other question counts as wrong
