@@ -25,7 +25,8 @@ import G4OfflinePrompt from '@/components/G4OfflinePrompt';
 import G4MockCard from '@/components/G4MockCard';
 import { g4OffDistrict, g4mGroup, g4mNext, g4mMine } from '@/lib/g4Offline';
 import { attendsClass } from '@/lib/classSource';
-import { hallPrompt } from '@/lib/profile';
+import { hallPrompt, g4HallPrompt } from '@/lib/profile';
+import G4HallPrompt from '@/components/G4HallPrompt';
 import OtherDistrictPrompt from '@/components/OtherDistrictPrompt';
 import { G4, g4ApplyOpen, g4AppNoAsking, g4Pending, g4SkipsLeft } from '@/lib/venues';
 import { openEnded, fmt, fmtDate, testStatus } from '@/lib/util';
@@ -86,10 +87,11 @@ export default async function Dashboard({ searchParams }) {
   const dc = PREFIX[me.district];
   const needClass = (dc === 'TVR' || dc === 'MYD') && !me.class_info_at && (!me.coaching_venue || me.coaching_venue === 'TVC0' || me.coaching_venue === 'MYD_MOCK');
   const hall = hallPrompt(me);
+  const g4ht = g4HallPrompt(me);
   // in-person G4 mock tests: asked separately for each test (after one is over, the next one is asked)
   const g4mE = g4mNext();
   const g4mR = g4mE && g4OffDistrict(me.district, me.district_other) ? await g4mMine(sql, me.id) : null;
-  const prompt = dc === 'OTH' && !me.district_other ? 'district' : hall ? 'hall'
+  const prompt = dc === 'OTH' && !me.district_other ? 'district' : g4ht && !sp?.new ? 'g4ht' : hall ? 'hall'
     : g4mE && g4OffDistrict(me.district, me.district_other) && !g4mR && !sp?.new ? 'g4off'
     : !me.study_exams?.length ? 'study'
     : !me.cx_at && cxAsked(dc) ? 'cx'
@@ -115,6 +117,7 @@ export default async function Dashboard({ searchParams }) {
       {prompt === 'district' && <OtherDistrictPrompt />}
       {prompt === 'hall' && <G2HallPrompt appNo={me.g2_app_no || ''} mandatory={hall === 'must'} />}
       {prompt === 'study' && <StudyPrompt />}
+      {prompt === 'g4ht' && <G4HallPrompt mode={g4ht} appNo={me.g4_app_no || ''} />}
       {prompt === 'tw' && <TypewritingPrompt />}
       {prompt === 'cx' && <CentralExamPrompt v={{ cx_interest: me.cx_interest, cx_exams: me.cx_exams, cx_apps: me.cx_apps, cx_none: me.cx_none }} district={dc} />}
       {prompt === 'source' && <ClassSourcePrompt venue={venueTitle(me.coaching_venue)} />}

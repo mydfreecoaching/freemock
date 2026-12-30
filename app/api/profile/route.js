@@ -74,6 +74,10 @@ export async function POST(req) {
   await saveG4m(sql, sid, go);
   if (cs.values) await sql`UPDATE students SET class_source=${cs.values.class_source}, class_source_other=${cs.values.class_source_other} WHERE id=${sid}`;
   if (gf.values) await sql`UPDATE students SET g4_applied=${gf.values.g4_applied}, g4_app_no=${gf.values.g4_app_no}, g4_at=now() WHERE id=${sid}`;
+  if (gf.values && 'g4_hall_ticket' in gf.values) {
+    if (gf.values.g4_hall_ticket) await sql`UPDATE students SET g4_hall_ticket=${gf.values.g4_hall_ticket}, g4_ht_at=COALESCE(CASE WHEN g4_hall_ticket=${gf.values.g4_hall_ticket} THEN g4_ht_at END, now()) WHERE id=${sid}`;
+    else await sql`UPDATE students SET g4_hall_ticket=NULL, g4_ht_deferred_at=CASE WHEN ${gf.values.g4_applied} THEN COALESCE(g4_ht_deferred_at, now()) END WHERE id=${sid}`;
+  }
   const next = typeof b.next === 'string' && b.next.startsWith('/') && !b.next.startsWith('//') ? b.next : '/dashboard';
   return Response.json({ redirect: next });
 }

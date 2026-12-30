@@ -8,6 +8,7 @@ import StudentFields from '@/components/StudentFields';
 import PhotoChoice from '@/components/PhotoChoice';
 import DistrictVenue from '@/components/DistrictVenue';
 import G4Fields from '@/components/G4Fields';
+import { g4HallAsking } from '@/lib/profile';
 import G2Fields from '@/components/G2Fields';
 import StudyFields from '@/components/StudyFields';
 import CentralExamFields from '@/components/CentralExamFields';
@@ -57,7 +58,7 @@ export default async function Profile({ searchParams }) {
         <StudyFields note={me.study_note || ''} exams={me.study_exams || []} examOther={me.study_exam_other || ''} />
         <TypewritingFields done={me.typing_done ?? null} quals={me.typing_quals || []} />
         {cxAsked(PREFIX[me.district]) && <CentralExamFields v={me} district={PREFIX[me.district] || ""} />}
-        {(g4Asking() || g4AppNoAsking() || me.g4_applied != null) && <G4Fields applied={me.g4_applied} appNo={me.g4_app_no || ''} optional={!g4Asking() && !g4Must(me)} />}
+        {(g4Asking() || g4AppNoAsking() || me.g4_applied != null) && <G4Fields applied={me.g4_applied} appNo={me.g4_app_no || ''} optional={!g4Asking() && !g4Must(me)} hallTicket={g4HallAsking() ? me.g4_hall_ticket || '' : null} />}
       </Form>
     </div>
   );
