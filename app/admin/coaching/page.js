@@ -85,6 +85,18 @@ export default async function AdminCoaching({ searchParams }) {
         </details>
       </div>
 
+      <div className="card">
+        <details>
+          <summary><b>📥 Excel மூலம் மொத்தமாகப் பதிவேற்று / Bulk upload class records</b></summary>
+          <p className="small">1) <a href={`/api/admin/coaching/template${f.d ? `?d=${f.d}` : ''}`}><b>⬇ Excel மாதிரிக் கோப்பைப் பதிவிறக்கவும்</b></a> (வகுப்பு எண்கள், பயிற்றுநர் கைபேசி எண்கள், பாடங்கள் தனித் தாள்களில் உள்ளன).
+            2) &quot;வருகை&quot; தாளில் ஒவ்வொரு வகுப்புக்கும் ஒரு வரி: தேதி · வகுப்பு எண் · பயிற்றுநர் கைபேசி · பாடம் · பாடப்பகுதி · தொடக்கம் · முடிவு · நடத்திய மணி.
+            3) கீழே பதிவேற்றவும். தவறான வரிகள் மட்டும் காட்டப்படும்; ஏற்கனவே அதே நேரத்தில் பதிவு உள்ளவை இரட்டிப்பாகாது.</p>
+          <Form action="/api/admin/coaching/upload" submit="பதிவேற்று / Upload">
+            <input type="file" name="file" accept=".xlsx" required />
+          </Form>
+        </details>
+      </div>
+
       {ed && <div className="card" id="edit" style={{ borderColor: 'var(--accent, #1a5fd0)' }}>
         <div className="row" style={{ justifyContent: 'space-between' }}><h2 style={{ margin: 0 }}>✏️ வருகைப் பதிவைத் திருத்து / Edit class record</h2><a href={`?${qs({})}`}>✕ மூடு</a></div>
         <p className="small muted">பயிற்றுநர், பயிற்சி வகுப்பு (இடம்), தேதி, நேரம், பாடம், பாடப்பகுதி – எதை வேண்டுமானாலும் மாற்றிச் சேமிக்கலாம்.</p>
