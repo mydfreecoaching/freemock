@@ -2,6 +2,7 @@ import { sql, ensureSchema } from '@/lib/db';
 import { hashPassword } from '@/lib/auth';
 import { saveFacultyProfile } from '@/lib/facultyProfile';
 import { parseFacultyReg } from '@/lib/facultyReg';
+import { assignFacNo } from '@/lib/facultyNo';
 
 const clean = (v, n) => String(v || '').replace(/\s+/g, ' ').trim().slice(0, n);
 /** Faculty self-registration → status 'pending' until the admin approves (then they can log in). */
@@ -23,5 +24,6 @@ export async function POST(req) {
   else [{ id }] = await sql`INSERT INTO faculty (name, mobile, pass_hash, designation, office, district, subjects, email, course_ids, status, self_reg) VALUES (${name}, ${mobile}, ${hashPassword(pw)}, ${designation}, ${office}, ${district}, ${subj}, ${email}, ${courseIds}, 'pending', true) RETURNING id`;
   await saveFacultyProfile(id, prof);
   await sql`UPDATE faculty SET teach_districts=${r.td.teach_districts} WHERE id=${id}`;
-  return Response.json({ message: '✅ பதிவு பெறப்பட்டது. Admin ஒப்புதல் அளித்த பின் இதே கைபேசி எண், கடவுச்சொல்லுடன் உள்நுழையலாம்.', reset: true });
+  const no = await assignFacNo(id);
+  return Response.json({ message: `✅ பதிவு பெறப்பட்டது${no ? ` – உங்கள் பயிற்றுநர் பதிவு எண்: ${no}` : ''}. Admin ஒப்புதல் அளித்த பின் இதே கைபேசி எண், கடவுச்சொல்லுடன் உள்நுழையலாம்.`, reset: true });
 }
