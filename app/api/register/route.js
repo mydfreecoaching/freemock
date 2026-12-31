@@ -65,6 +65,8 @@ export async function POST(req) {
       await saveG4m(sql, s.id, go);
       if (cs.values) await sql`UPDATE students SET class_source=${cs.values.class_source}, class_source_other=${cs.values.class_source_other} WHERE id=${s.id}`;
       if (gf.values) await sql`UPDATE students SET g4_applied=${gf.values.g4_applied}, g4_app_no=${gf.values.g4_app_no}, g4_at=now() WHERE id=${s.id}`;
+      if (gf.values?.g4_hall_ticket) await sql`UPDATE students SET g4_hall_ticket=${gf.values.g4_hall_ticket}, g4_ht_at=now() WHERE id=${s.id}`;
+      else if (gf.values?.g4_applied && 'g4_hall_ticket' in gf.values) await sql`UPDATE students SET g4_ht_deferred_at=now() WHERE id=${s.id}`;
       await setStudent(s.id);
       if (later) await setPhotoSkip();
       const nx = safeNext(b.next);

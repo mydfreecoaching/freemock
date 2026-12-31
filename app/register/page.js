@@ -10,6 +10,7 @@ import DobInput from '@/components/DobInput';
 import TypewritingFields from '@/components/TypewritingFields';
 import DistrictVenue from '@/components/DistrictVenue';
 import G4Fields from '@/components/G4Fields';
+import { g4HallAsking } from '@/lib/profile';
 import G2Fields from '@/components/G2Fields';
 import StudyFields from '@/components/StudyFields';
 import { g4Showing } from '@/lib/venues';
@@ -38,7 +39,7 @@ export default async function Register({ searchParams }) {
         <PhotoChoice />
         <G2Fields />
         <StudyFields />
-        {g4Showing() && <G4Fields optional />}
+        {g4Showing() && <G4Fields optional hallTicket={g4HallAsking() ? '' : null} />}
         <p className="small muted"><span className="req">*</span> குறியிட்டவை கட்டாயம் / Mandatory. பிறந்த தேதியே உங்கள் கடவுச்சொல். பதிவு எண் அல்லது கைபேசி எண்ணுடன் அதைப் பயன்படுத்தி உள்நுழையலாம்.</p>
       </Form>
     </div>
