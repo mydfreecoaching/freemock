@@ -126,7 +126,7 @@ export default async function Faculty({ searchParams }) {
     return (
       <>
         <div className="card row" style={{ justifyContent: 'space-between' }}>
-          <h1 style={{ margin: 0 }}>வணக்கம், {f.name}</h1><a className="btn alt" href="/api/faculty/logout">வெளியேறு</a>
+          <h1 style={{ margin: 0 }}>வணக்கம், {f.name}{f.fac_no && <span className="pill" style={{ marginLeft: 8, fontSize: '.55em', verticalAlign: 'middle' }}>பதிவு எண் {f.fac_no}</span>}</h1><a className="btn alt" href="/api/faculty/logout">வெளியேறு</a>
         </div>
         <div className="card" style={{ maxWidth: 720, margin: '0 auto', borderColor: 'var(--brand)' }}>
           <h2 style={{ marginTop: 0 }}>📋 உங்கள் விவரங்களைப் பூர்த்தி செய்யவும்</h2>
@@ -159,7 +159,7 @@ export default async function Faculty({ searchParams }) {
   return (
     <>
       <div className="card row" style={{ justifyContent: 'space-between' }}>
-        <div><h1 style={{ margin: 0 }}>வணக்கம், {f.name}</h1><div className="small muted">ஆசிரியர் பக்கம் – வினாக்கள் Admin ஒப்புதலுக்குப் பின்னரே தேர்வாக வெளியிடப்படும்.</div></div>
+        <div><h1 style={{ margin: 0 }}>வணக்கம், {f.name}{f.fac_no && <span className="pill" style={{ marginLeft: 8, fontSize: '.55em', verticalAlign: 'middle' }}>பதிவு எண் {f.fac_no}</span>}</h1><div className="small muted">ஆசிரியர் பக்கம் – வினாக்கள் Admin ஒப்புதலுக்குப் பின்னரே தேர்வாக வெளியிடப்படும்.</div></div>
         <div className="row"><a className="btn alt" href="/api/faculty/template">Excel மாதிரி</a><a className="btn alt" href="/api/faculty/logout">வெளியேறு</a></div>
       </div>
       {myDists.length > 1 ? (

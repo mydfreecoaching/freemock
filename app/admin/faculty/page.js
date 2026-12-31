@@ -55,7 +55,7 @@ export default async function AdminFaculty({ searchParams }) {
           <tbody>{list.map((f) => (
             <tr key={f.id}>
               <td>{f.photo_v ? <a href={facultyPhotoUrl(f.id, f.photo_v)} target="_blank" rel="noopener"><img src={facultyPhotoUrl(f.id, f.photo_v, true)} alt={f.name} width={56} height={72} className="facphoto" /></a> : <span className="muted">இல்லை</span>}</td>
-              <td><b>{f.name}</b>{!f.active && <span className="pill closed"> முடக்கம்</span>}<br />{f.mobile}{f.email && <><br /><span className="muted">{f.email}</span></>}</td>
+              <td>{f.fac_no && <span className="small muted">{f.fac_no}</span>}{f.fac_no && <br />}<b>{f.name}</b>{!f.active && <span className="pill closed"> முடக்கம்</span>}<br />{f.mobile}{f.email && <><br /><span className="muted">{f.email}</span></>}</td>
               <td>{f.designation}<br /><span className="muted">{f.office}</span></td>
               <td>{DN[f.district] || ''}</td>
               <td className="num">{f.exp_years != null ? Number(f.exp_years) : <span className="muted">–</span>}</td>
@@ -70,7 +70,7 @@ export default async function AdminFaculty({ searchParams }) {
         {pending.map((f) => (
           <div key={f.id} className="enq">
             {f.photo_v && <img src={facultyPhotoUrl(f.id, f.photo_v, true)} alt="" width={56} height={72} className="facphoto" style={{ float: 'right' }} />}
-            <b>{f.name}</b> · {f.mobile} <span className="small muted">· பதிவு {fmt(f.created_at)}</span>
+            {f.fac_no && <span className="pill">{f.fac_no}</span>} <b>{f.name}</b> · {f.mobile} <span className="small muted">· பதிவு {fmt(f.created_at)}</span>
             {f.exp_years != null && <div className="small">🎓 அனுபவம் {Number(f.exp_years)} ஆண்டுகள் · {f.exp_places}</div>}
             {f.resubmitted_at && <div className="small rj-reason">🔁 நிராகரிப்புக்குப் பின் திருத்தி மீண்டும் அனுப்பியது ({fmt(f.resubmitted_at)}){f.prev_reject_note ? ` · முந்தைய காரணம்: ${f.prev_reject_note}` : ''}</div>}
             <div className="small">{info(f)}</div>
@@ -102,7 +102,7 @@ export default async function AdminFaculty({ searchParams }) {
           {list.map((f) => (
             <div key={f.id} style={{ borderBottom: '1px solid var(--line)', padding: '8px 0' }}>
               <div className="row" style={{ justifyContent: 'space-between' }}>
-                <div><b>{f.name}</b> · {f.mobile} {!f.active && <span className="pill closed">முடக்கம்</span>}{info(f) && <div className="small">{info(f)}</div>}{f.subjects && <div className="small">📚 {f.subjects}</div>}{tdText(f) && <div className="small">🗺️ {tdText(f)}</div>}{crs(f) && <div className="small">📍 {crs(f)}</div>}<div className="small muted">அனுப்பியவை {f.n} · ஒப்புதல் {f.ok} · வகுப்புகள் {f.cls} · சேர்ந்தது {fmt(f.created_at)}</div></div>
+                <div>{f.fac_no && <span className="small muted">{f.fac_no} · </span>}<b>{f.name}</b> · {f.mobile} {!f.active && <span className="pill closed">முடக்கம்</span>}{info(f) && <div className="small">{info(f)}</div>}{f.subjects && <div className="small">📚 {f.subjects}</div>}{tdText(f) && <div className="small">🗺️ {tdText(f)}</div>}{crs(f) && <div className="small">📍 {crs(f)}</div>}<div className="small muted">அனுப்பியவை {f.n} · ஒப்புதல் {f.ok} · வகுப்புகள் {f.cls} · சேர்ந்தது {fmt(f.created_at)}</div></div>
                 <Form action="/api/admin/faculty" submit={f.active ? 'முடக்கு' : 'செயல்படுத்து'}><input type="hidden" name="action" value="toggle" /><input type="hidden" name="id" value={f.id} /></Form>
               </div>
               <AdminFacultyEdit f={f} subjects={subjectList} courses={allCourses} photoUrl={f.photo_v ? facultyPhotoUrl(f.id, f.photo_v, true) : null} />

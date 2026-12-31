@@ -1,3 +1,4 @@
+import { assignFacNo } from '@/lib/facultyNo';
 import { sql } from '@/lib/db';
 import { guard } from '@/lib/adminGuard';
 import { hashPassword } from '@/lib/auth';
@@ -42,9 +43,11 @@ export async function POST(req) {
     const name = String(b.name || '').trim(), mobile = String(b.mobile || '').trim(), pw = String(b.password || '');
     if (!name || !/^[6-9]\d{9}$/.test(mobile)) return Response.json({ error: 'பெயர், 10 இலக்கக் கைபேசி எண் தேவை.' }, { status: 400 });
     if (pw.length < 6) return Response.json({ error: 'கடவுச்சொல் குறைந்தது 6 எழுத்துகள்.' }, { status: 400 });
-    try { await sql`INSERT INTO faculty (name, mobile, pass_hash) VALUES (${name}, ${mobile}, ${hashPassword(pw)})`; }
+    let fid;
+    try { [{ id: fid }] = await sql`INSERT INTO faculty (name, mobile, pass_hash) VALUES (${name}, ${mobile}, ${hashPassword(pw)}) RETURNING id`; }
     catch (e) { if (e.code === '23505') return Response.json({ error: 'இந்தக் கைபேசி எண் ஏற்கனவே உள்ளது.' }, { status: 409 }); throw e; }
-    return Response.json({ message: `${name} சேர்க்கப்பட்டார். உள்நுழைவு: /faculty – கைபேசி எண் + கடவுச்சொல்.`, reload: true });
+    const no = await assignFacNo(fid);
+    return Response.json({ message: `${name} சேர்க்கப்பட்டார் (பதிவு எண் ${no}). உள்நுழைவு: /faculty – கைபேசி எண் + கடவுச்சொல்.`, reload: true });
   }
   if (b.action === 'approve' || b.action === 'reject') {
     const ok = b.action === 'approve', note = String(b.note || '').trim().slice(0, 300) || null;
