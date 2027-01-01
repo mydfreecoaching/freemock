@@ -1,3 +1,4 @@
+import Form from '@/components/Form';
 import { examsText } from '@/lib/study';
 import { sourceText } from '@/lib/classSource';
 import { redirect } from 'next/navigation';
@@ -62,6 +63,14 @@ export default async function Students({ searchParams }) {
           <PrintButton label="📄 PDF (புகைப்படங்களுடன்)" />
           <a className="btn alt" href="/api/admin/export?type=students">CSV (புகைப்படம் இன்றி)</a>
         </div>
+        <details className="noprint" style={{ marginBottom: 12 }}>
+          <summary><b>📥 விடுபட்ட விவரங்களை Excel மூலம் நிரப்பு / Fill missing details from Excel</b></summary>
+          <p className="small">மேலே உள்ள Excel அல்லது CSV-யைப் பதிவிறக்கி, விடுபட்ட இடங்களை மட்டும் நிரப்பி (குரூப் 4 / குரூப் 2 விண்ணப்ப எண், நுழைவுச் சீட்டு எண், பெயர், மின்னஞ்சல், பிறந்த தேதி, மாவட்டம், பயிற்சி இடம்), அதே கோப்பை மொத்தமாகப் பதிவேற்றவும்.
+            மாணவர் <b>பதிவு எண்</b> (இல்லையெனில் கைபேசி) மூலம் பொருத்தப்படும். <b>காலியாக உள்ள விவரங்கள் மட்டுமே சேர்க்கப்படும்</b> – ஏற்கனவே உள்ள விவரங்கள் மாறாது; வேறுபாடுகள் அறிக்கையில் காட்டப்படும். மற்ற நெடுவரிசைகள் கண்டுகொள்ளப்படாது.</p>
+          <Form action="/api/admin/students/fill" submit="பதிவேற்று / Upload">
+            <input type="file" name="file" accept=".xlsx,.csv" required />
+          </Form>
+        </details>
       </div>
       <div className="tablewrap"><table>
         <thead><tr><th>#</th><th>புகைப்படம்</th><th>பதிவு எண்</th><th>பெயர்</th><th>கைபேசி</th><th>மின்னஞ்சல்</th><th>பிறந்த தேதி</th><th>பாலினம்</th><th>சமூகம்</th><th>மாவட்டம்</th><th>கல்வித் தகுதி</th><th>முன்னுரிமை</th><th>பயிற்சி இடம்</th><th>குரூப் 2/2A விண்ணப்ப எண்</th><th>குரூப் 2/2A நுழைவுச் சீட்டு எண்</th><th>குரூப் 4 விண்ணப்ப எண்</th><th>குரூப் 4 நுழைவுச் சீட்டு எண்</th><th>வகுப்பு பற்றி அறிந்த விதம்</th><th>படிக்கும் தேர்வுகள்</th><th>படிக்கும் இடம்</th><th>படிப்பு / அனுபவம்</th><th>பதிவு நாள்</th></tr></thead>
