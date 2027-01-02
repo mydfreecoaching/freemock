@@ -4,6 +4,7 @@ import { guard } from '@/lib/adminGuard';
 import { DISTRICTS, PREFIX } from '@/lib/util';
 import { venueOptions, VENUE_LABEL, validVenue, G4_APP_RE } from '@/lib/venues';
 import { HALL_RE } from '@/lib/profile';
+import { FIELDS, FILL_LABEL } from '@/lib/studentFillCols';
 
 const pad = (n) => String(n).padStart(2, '0');
 const txt = (v) => {
@@ -38,11 +39,6 @@ function parseDob(v) {
 const norm = (s) => String(s || '').replace(/\s+/g, '').toUpperCase();
 const empty = (v) => v == null || String(v).trim() === '';
 
-/** Which column holds what, by header text (the admin Excel / CSV downloads use these headers). */
-const FIELDS = {
-  reg: /^reg ?no/i, mobile: /^mobile/i, name: /^name$/i, email: /^e-?mail/i, dob: /^dob|date of birth/i, district: /^district/i, venue: /^coaching venue/i,
-  g4app: /group 4 application/i, g4ht: /group 4 hall ticket/i, g2app: /group 2.*application/i, g2ht: /group 2.*hall ticket/i,
-};
 
 /**
  * Admin: upload the students Excel/CSV again after filling missing details. Matched by Reg No (else mobile).
@@ -51,6 +47,13 @@ const FIELDS = {
 export async function POST(req) {
   const g = await guard(); if (g) return g;
   await ensureSchema();
+  // The admin page reads the file in the browser (a full Excel with photos is far larger than the server's upload limit)
+  // and sends only the needed columns as JSON, in parts: { header, rows, first } → structured result for that part.
+  if ((req.headers.get('content-type') || '').includes('application/json')) {
+    const j = await req.json().catch(() => null);
+    if (!j || !Array.isArray(j.header) || !Array.isArray(j.rows) || j.rows.length > 2000) return Response.json({ error: 'தவறான கோரிக்கை.' }, { status: 400 });
+    return fillTable([j.header, ...j.rows], Number(j.first) || 2, true);
+  }
   const fd = await req.formData();
   const file = fd.get('file');
   if (!file || typeof file === 'string' || !file.size) return Response.json({ error: 'Excel / CSV கோப்பைத் தேர்வு செய்யவும்.' }, { status: 400 });
@@ -64,12 +67,17 @@ export async function POST(req) {
     const ws = wb.worksheets[0]; table = [];
     ws.eachRow({ includeEmpty: true }, (row, n) => { const a = []; for (let i = 1; i <= ws.columnCount; i++) a.push(txt(row.getCell(i).value)); table[n - 1] = a; });
   }
+  return fillTable(table, 0, false);
+}
+
+/** table = rows incl. the header row; first = sheet line number of the row after the header (0 → header's own position + 1). */
+async function fillTable(table, first, structured) {
   const hi = table.findIndex((r) => r && r.some((c) => FIELDS.reg.test(String(c))));
   if (hi < 0) return Response.json({ error: '"Reg No" தலைப்பு உள்ள நெடுவரிசை கிடைக்கவில்லை. மாணவர் பக்கத்தில் பதிவிறக்கிய Excel / CSV கோப்பையே பதிவேற்றவும்.' }, { status: 400 });
   const H = table[hi].map((c) => String(c || '').trim());
   const col = {};
   for (const [k, re] of Object.entries(FIELDS)) { const i = H.findIndex((h) => re.test(h)); if (i >= 0) col[k] = i; }
-  const body = table.slice(hi + 1).filter((r) => r && r.some((c) => !empty(c instanceof Date ? 'x' : c)));
+  const body = table.slice(hi + 1).map((r, i) => ({ r, line: (first || hi + 2) + i })).filter(({ r }) => r && r.some((c) => !empty(c instanceof Date ? 'x' : c)));
   if (!body.length) return Response.json({ error: 'கோப்பில் மாணவர் வரிகள் இல்லை.' }, { status: 400 });
 
   const students = await sql`SELECT id, reg_no, old_reg_no, mobile, name, email, to_char(dob,'YYYY-MM-DD') dob, district, district_other, coaching_venue,
@@ -80,10 +88,9 @@ export async function POST(req) {
   const stat = { rows: body.length, students: 0, fields: 0, same: 0 };
   const per = {}; const notFound = [], bad = [], differ = [];
   const count = (k) => { per[k] = (per[k] || 0) + 1; stat.fields++; };
-  const LABEL = { name: 'பெயர்', email: 'மின்னஞ்சல்', dob: 'பிறந்த தேதி', district: 'மாவட்டம்', venue: 'பயிற்சி இடம்', g4app: 'குரூப் 4 விண்ணப்ப எண்', g4ht: 'குரூப் 4 நுழைவுச் சீட்டு எண்', g2app: 'குரூப் 2/2A விண்ணப்ப எண்', g2ht: 'குரூப் 2/2A நுழைவுச் சீட்டு எண்' };
 
   for (let ri = 0; ri < body.length; ri++) {
-    const r = body[ri], line = hi + ri + 2;
+    const { r, line } = body[ri];
     const get = (k) => (col[k] == null ? '' : r[col[k]] instanceof Date ? r[col[k]] : String(r[col[k]] ?? '').trim());
     const reg = get('reg'), mob = String(get('mobile')).replace(/\D/g, '').slice(-10);
     const s = (reg && byReg.get(norm(reg))) || (mob.length === 10 && byMob.get(mob));
@@ -91,9 +98,9 @@ export async function POST(req) {
     const set = {}; const who = `வரி ${line} (${s.reg_no})`;
     const fill = (k, current, value, apply, eq = (a, b) => norm(a) === norm(b)) => {
       if (empty(value)) return;
-      if (!empty(current)) { if (!eq(current, value)) differ.push(`${who} ${LABEL[k]}: பதிவில் "${k === 'venue' ? VENUE_LABEL(current) : current}", Excel-இல் "${value instanceof Date ? parseDob(value) : value}" – மாற்றவில்லை`); else stat.same++; return; }
+      if (!empty(current)) { if (!eq(current, value)) differ.push(`${who} ${FILL_LABEL[k]}: பதிவில் "${k === 'venue' ? VENUE_LABEL(current) : current}", Excel-இல் "${value instanceof Date ? parseDob(value) : value}" – மாற்றவில்லை`); else stat.same++; return; }
       const err = apply(value);
-      if (err) bad.push(`${who} ${LABEL[k]} "${value instanceof Date ? parseDob(value) : value}": ${err}`); else count(k);
+      if (err) bad.push(`${who} ${FILL_LABEL[k]} "${value instanceof Date ? parseDob(value) : value}": ${err}`); else count(k);
     };
     fill('name', s.name, get('name'), (v) => { if (String(v).length < 2) return 'குறைந்தது 2 எழுத்துகள்'; set.name = String(v).slice(0, 100); });
     fill('email', s.email, get('email'), (v) => { const e = String(v).toLowerCase(); if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e)) return 'சரியான மின்னஞ்சல் இல்லை'; set.email = e.slice(0, 120); });
@@ -123,8 +130,9 @@ export async function POST(req) {
     await sql`UPDATE students SET ${sql(set)} WHERE id=${s.id}`;
     stat.students++;
   }
+  if (structured) return Response.json({ result: { stat, per, bad, differ, notFound } });
   const lines = [`✅ ${stat.students} மாணவர்களுக்கு ${stat.fields} விடுபட்ட விவரங்கள் சேர்க்கப்பட்டன (கோப்பில் ${stat.rows} வரிகள்).`];
-  const pk = Object.entries(per).map(([k, n]) => `${LABEL[k]} ${n}`).join(' · ');
+  const pk = Object.entries(per).map(([k, n]) => `${FILL_LABEL[k]} ${n}`).join(' · ');
   if (pk) lines.push(`   ${pk}`);
   const sec = (t, a) => { if (a.length) lines.push('', `${t} (${a.length}):`, ...a.slice(0, 60), ...(a.length > 60 ? [`… மேலும் ${a.length - 60}`] : [])); };
   sec('⚠️ தவறான வடிவம் – சேர்க்கப்படவில்லை', bad);

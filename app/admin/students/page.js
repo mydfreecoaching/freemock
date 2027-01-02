@@ -1,4 +1,4 @@
-import Form from '@/components/Form';
+import FillFromExcel from '@/components/FillFromExcel';
 import { examsText } from '@/lib/study';
 import { sourceText } from '@/lib/classSource';
 import { redirect } from 'next/navigation';
@@ -67,9 +67,7 @@ export default async function Students({ searchParams }) {
           <summary><b>📥 விடுபட்ட விவரங்களை Excel மூலம் நிரப்பு / Fill missing details from Excel</b></summary>
           <p className="small">மேலே உள்ள Excel அல்லது CSV-யைப் பதிவிறக்கி, விடுபட்ட இடங்களை மட்டும் நிரப்பி (குரூப் 4 / குரூப் 2 விண்ணப்ப எண், நுழைவுச் சீட்டு எண், பெயர், மின்னஞ்சல், பிறந்த தேதி, மாவட்டம், பயிற்சி இடம்), அதே கோப்பை மொத்தமாகப் பதிவேற்றவும்.
             மாணவர் <b>பதிவு எண்</b> (இல்லையெனில் கைபேசி) மூலம் பொருத்தப்படும். <b>காலியாக உள்ள விவரங்கள் மட்டுமே சேர்க்கப்படும்</b> – ஏற்கனவே உள்ள விவரங்கள் மாறாது; வேறுபாடுகள் அறிக்கையில் காட்டப்படும். மற்ற நெடுவரிசைகள் கண்டுகொள்ளப்படாது.</p>
-          <Form action="/api/admin/students/fill" submit="பதிவேற்று / Upload">
-            <input type="file" name="file" accept=".xlsx,.csv" required />
-          </Form>
+          <FillFromExcel />
         </details>
       </div>
       <div className="tablewrap"><table>
