@@ -1,7 +1,7 @@
 import ExcelJS from 'exceljs';
 import { sql } from '@/lib/db';
 import { guard } from '@/lib/adminGuard';
-import { scoreLimits, checkCounts, applyVerified } from '@/lib/offline';
+import { scoreLimits, checkCounts } from '@/lib/offline';
 import { clearLbCache } from '@/lib/lb';
 
 const cellText = (v) => {
@@ -77,6 +77,7 @@ async function saveRows(t, rows, seen) {
   const add = (k, s) => { if (!k) return; const l = idx.get(k) || []; if (!l.includes(s)) l.push(s); idx.set(k, l); };
   for (const s of all) { add(s.reg_no, s); add(s.old_reg_no, s); add(s.mobile, s); add(s.app, s); }
   const find = (k) => idx.get(k) || [];
+  const ok = [];
   const online = new Set((await sql`SELECT student_id FROM attempts WHERE test_id=${t.id} AND NOT offline`).map((x) => x.student_id));
   const errs = []; let added = 0, updated = 0, skipped = 0;
   for (const r of rows) {
@@ -95,13 +96,25 @@ async function saveRows(t, rows, seen) {
     const k = checkCounts({ correct: r.c, wrong: r.w !== '' ? r.w : Number.isInteger(cn) && cn >= 0 && cn <= lim.n ? lim.n - cn : '' }, lim);
     if (k.error) { bad(k.error); continue; }
     if (online.has(s.id)) { skipped++; bad(`${s.name} இணையவழியில் ஏற்கனவே எழுதியுள்ளார் – தவிர்க்கப்பட்டது`); continue; }
-    const [o] = await sql`INSERT INTO offline_scores (test_id, student_id, score, correct, wrong, minutes, status, by_admin, verified_at)
-      VALUES (${t.id}, ${s.id}, ${k.score}, ${k.correct}, ${k.wrong}, ${k.minutes}, 'verified', true, now())
+    ok.push({ sid: s.id, ...k });
+  }
+  // two statements for the whole part (one round trip each) – per-row queries to a distant database took over a minute
+  if (ok.length) {
+    const col = (f) => ok.map((x) => x[f]);
+    const saved = await sql`INSERT INTO offline_scores (test_id, student_id, score, correct, wrong, minutes, status, by_admin, verified_at)
+      SELECT ${t.id}, u.sid, u.score, u.correct, u.wrong, u.minutes, 'verified', true, now()
+      FROM unnest(${col('sid')}::int[], ${col('score')}::numeric[], ${col('correct')}::int[], ${col('wrong')}::int[], ${col('minutes')}::int[]) AS u(sid, score, correct, wrong, minutes)
       ON CONFLICT (test_id, student_id) DO UPDATE SET score=EXCLUDED.score, correct=EXCLUDED.correct, wrong=EXCLUDED.wrong, minutes=EXCLUDED.minutes,
         status='verified', by_admin=true, note=NULL, verified_at=now(), updated_at=now()
-      RETURNING *, (xmax <> 0) AS existed`;
-    await applyVerified(o, t, lim);
-    if (o.existed) updated++; else added++;
+      RETURNING student_id, score, correct, wrong, created_at, (xmax <> 0) AS existed`;
+    // same as applyVerified, for all rows at once: the paper attempt counts as the full allotted time ending at entry
+    await sql`INSERT INTO attempts (test_id, student_id, started_at, deadline, submitted_at, answers, score, correct, wrong, e_count, unanswered, section_scores, end_reason, offline)
+      SELECT ${t.id}, u.sid, u.at - make_interval(mins => ${lim.dur}), u.at, u.at, '{}', u.score, u.correct, u.wrong, 0, ${lim.n} - u.correct - u.wrong, NULL, 'offline', true
+      FROM unnest(${saved.map((o) => o.student_id)}::int[], ${saved.map((o) => o.score)}::numeric[], ${saved.map((o) => Number(o.correct) || 0)}::int[],
+        ${saved.map((o) => Number(o.wrong) || 0)}::int[], ${saved.map((o) => new Date(o.created_at).toISOString())}::timestamptz[]) AS u(sid, score, correct, wrong, at)
+      ON CONFLICT (test_id, student_id) DO UPDATE SET score=EXCLUDED.score, correct=EXCLUDED.correct, wrong=EXCLUDED.wrong, e_count=0,
+        unanswered=EXCLUDED.unanswered, started_at=EXCLUDED.started_at WHERE attempts.offline`;
+    for (const o of saved) if (o.existed) updated++; else added++;
   }
   return { added, updated, skipped, errs, seen: [...seen] };
 }

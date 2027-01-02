@@ -6,7 +6,7 @@ const cellText = (v) => {
   if (typeof v === 'object' && !(v instanceof Date)) return String(v.result ?? v.text ?? (v.richText ? v.richText.map((x) => x.text).join('') : '')).trim();
   return String(v).trim();
 };
-const PART = 100;
+const PART = 200;
 
 /**
  * Admin: paper-test marks from Excel. The sheet is read here in the browser and sent 100 rows at a time, so a large
