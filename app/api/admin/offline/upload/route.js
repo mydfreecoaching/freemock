@@ -15,8 +15,22 @@ const cellText = (v) => {
  * when there is none, all other questions count as wrong, as on the paper score sheet).
  * Every valid row is saved as an office entry and joins the rankings at once; rows with problems are listed and skipped.
  */
+export const maxDuration = 60;
+
 export async function POST(req) {
   const g = await guard(); if (g) return g;
+  // The admin page reads the Excel in the browser and sends the rows as JSON, 200 at a time: { test_id, rows: [{ n, reg, c, w }] }
+  if ((req.headers.get('content-type') || '').includes('application/json')) {
+    const j = await req.json().catch(() => null);
+    const tid = Number(j?.test_id);
+    if (!tid || !Array.isArray(j.rows) || j.rows.length > 500) return Response.json({ error: 'தவறான கோரிக்கை.' }, { status: 400 });
+    const [t] = await sql`SELECT * FROM tests WHERE id=${tid}`;
+    if (!t) return Response.json({ error: 'தேர்வு இல்லை.' }, { status: 404 });
+    const rows = j.rows.map((r) => ({ n: Number(r.n) || 0, reg: String(r.reg || '').toUpperCase().replace(/\s+/g, ''), c: String(r.c ?? '').trim(), w: String(r.w ?? '').trim() }));
+    const res = await saveRows(t, rows, new Set((j.seen || []).map(Number)));
+    clearLbCache();
+    return Response.json({ result: res });
+  }
   const fd = await req.formData();
   const id = Number(fd.get('test_id'));
   const file = fd.get('file');
@@ -44,14 +58,32 @@ export async function POST(req) {
   if (!rows.length) return Response.json({ error: 'கோப்பில் விவரங்கள் இல்லை.' }, { status: 400 });
   if (rows.length > 2000) return Response.json({ error: 'ஒரு முறை 2000 வரிகள் வரை மட்டும்.' }, { status: 400 });
 
+  const { added, updated, errs } = await saveRows(t, rows, new Set());
+  clearLbCache();
+  const head = `✅ ${added} புதியவை சேர்க்கப்பட்டன${updated ? `, ${updated} புதுப்பிக்கப்பட்டன` : ''} – தரவரிசையில் இணைக்கப்பட்டது.`;
+  if (!errs.length) return Response.json({ message: head, reload: true });
+  // keep the page so the problem rows can be read
+  return Response.json({ message: `${head}\n⚠️ ${errs.length} வரிகள் சேர்க்கப்படவில்லை:\n${errs.slice(0, 60).join('\n')}${errs.length > 60 ? `\n… மேலும் ${errs.length - 60}` : ''}` });
+}
+
+/**
+ * Save paper results: rows [{ n (sheet line), reg, c (correct), w (wrong or '') }]. Students and online attempts are read once
+ * (not per row), so a whole centre's sheet finishes well within the time limit. seen = student ids already taken in earlier parts.
+ */
+async function saveRows(t, rows, seen) {
+  const lim = await scoreLimits(t);
+  const all = await sql`SELECT id, name, reg_no, old_reg_no, mobile, upper(regexp_replace(COALESCE(g4_app_no, ''), '\s', '', 'g')) app FROM students`;
+  const idx = new Map();
+  const add = (k, s) => { if (!k) return; const l = idx.get(k) || []; if (!l.includes(s)) l.push(s); idx.set(k, l); };
+  for (const s of all) { add(s.reg_no, s); add(s.old_reg_no, s); add(s.mobile, s); add(s.app, s); }
+  const find = (k) => idx.get(k) || [];
+  const online = new Set((await sql`SELECT student_id FROM attempts WHERE test_id=${t.id} AND NOT offline`).map((x) => x.student_id));
   const errs = []; let added = 0, updated = 0, skipped = 0;
-  const seen = new Set();
   for (const r of rows) {
     const bad = (m) => errs.push(`வரி ${r.n} (${r.reg || '—'}): ${m}`);
     if (!r.reg) { bad('பதிவு எண் இல்லை'); continue; }
     // a student is found by registration no., mobile, or TNPSC Group 4 application no.
-    const matches = await sql`SELECT id, name FROM students WHERE ${r.reg} IN (reg_no, old_reg_no) OR mobile=${r.reg}
-      OR upper(regexp_replace(COALESCE(g4_app_no, ''), '\s', '', 'g'))=${r.reg} LIMIT 2`;
+    const matches = find(r.reg);
     if (matches.length > 1) { bad('இந்த எண் ஒன்றுக்கு மேற்பட்ட மாணவர்களுக்கு உள்ளது – பதிவு எண்ணைப் பயன்படுத்தவும்'); continue; }
     const [s] = matches;
     if (!s) { bad('இந்தப் பதிவு எண் / கைபேசி எண் / குரூப் 4 விண்ணப்ப எண்ணில் மாணவர் இல்லை'); continue; }
@@ -62,19 +94,14 @@ export async function POST(req) {
     if (r.w === '' && !(Number.isInteger(cn) && cn >= 0 && cn <= lim.n)) { bad(`சரியான விடைகள் 0 முதல் ${lim.n} வரை முழு எண்ணாக இருக்க வேண்டும் (கொடுத்தது: ${r.c || 'காலி'})`); continue; }
     const k = checkCounts({ correct: r.c, wrong: r.w !== '' ? r.w : Number.isInteger(cn) && cn >= 0 && cn <= lim.n ? lim.n - cn : '' }, lim);
     if (k.error) { bad(k.error); continue; }
-    const [a] = await sql`SELECT offline FROM attempts WHERE test_id=${id} AND student_id=${s.id}`;
-    if (a && !a.offline) { skipped++; bad(`${s.name} இணையவழியில் ஏற்கனவே எழுதியுள்ளார் – தவிர்க்கப்பட்டது`); continue; }
+    if (online.has(s.id)) { skipped++; bad(`${s.name} இணையவழியில் ஏற்கனவே எழுதியுள்ளார் – தவிர்க்கப்பட்டது`); continue; }
     const [o] = await sql`INSERT INTO offline_scores (test_id, student_id, score, correct, wrong, minutes, status, by_admin, verified_at)
-      VALUES (${id}, ${s.id}, ${k.score}, ${k.correct}, ${k.wrong}, ${k.minutes}, 'verified', true, now())
+      VALUES (${t.id}, ${s.id}, ${k.score}, ${k.correct}, ${k.wrong}, ${k.minutes}, 'verified', true, now())
       ON CONFLICT (test_id, student_id) DO UPDATE SET score=EXCLUDED.score, correct=EXCLUDED.correct, wrong=EXCLUDED.wrong, minutes=EXCLUDED.minutes,
         status='verified', by_admin=true, note=NULL, verified_at=now(), updated_at=now()
       RETURNING *, (xmax <> 0) AS existed`;
-    await applyVerified(o, t);
+    await applyVerified(o, t, lim);
     if (o.existed) updated++; else added++;
   }
-  clearLbCache();
-  const head = `✅ ${added} புதியவை சேர்க்கப்பட்டன${updated ? `, ${updated} புதுப்பிக்கப்பட்டன` : ''} – தரவரிசையில் இணைக்கப்பட்டது.`;
-  if (!errs.length) return Response.json({ message: head, reload: true });
-  // keep the page so the problem rows can be read
-  return Response.json({ message: `${head}\n⚠️ ${errs.length} வரிகள் சேர்க்கப்படவில்லை:\n${errs.slice(0, 60).join('\n')}${errs.length > 60 ? `\n… மேலும் ${errs.length - 60}` : ''}` });
+  return { added, updated, skipped, errs, seen: [...seen] };
 }
