@@ -38,6 +38,13 @@ export default async function Students({ searchParams }) {
   const qs = new URLSearchParams(Object.entries(f).filter(([, v]) => v)).toString();
   const parts = Math.ceil(rows.length / XLSX_PAGE);
   const noPhoto = rows.filter((r) => !r.has_photo).length;
+  // the full list is not drawn (4000+ rows made the page slow): each 400-row part opens on its own page (?v=N) with its Excel / PDF;
+  // a search (name / reg no / mobile) shows its matches directly
+  const v = Math.min(Math.max(0, Number(sp?.v) || 0), parts);
+  const shown = v ? rows.slice((v - 1) * XLSX_PAGE, v * XLSX_PAGE) : f.q ? rows.slice(0, XLSX_PAGE) : [];
+  const base = (v - 1 > 0 ? v - 1 : 0) * XLSX_PAGE;
+  const partHref = (i) => `?${qs}${qs ? '&' : ''}v=${i}`;
+  const range = (i) => `${(i - 1) * XLSX_PAGE + 1}–${Math.min(rows.length, i * XLSX_PAGE)}`;
   const years = []; for (let y = istYear(); y >= 2025; y--) years.push(String(y));
   const label = [f.d && `${f.d} – ${DISTRICT_EN[f.d]}`, f.y && `${f.y} பதிவு`, f.q && `"${f.q}"`, f.photo === 'no' && 'புகைப்படம் இல்லாதவர்கள்', f.v && f.v.split(',').map((c) => (c === 'NONE' ? 'பயிற்சி இடம் தேர்வு செய்யாதவர்கள்' : VENUE_LABEL(c))).join(', '), f.g === 'yes' && 'குரூப் 4 விண்ணப்பித்தவர்கள்', f.ht === 'yes' && 'குரூப் 4 நுழைவுச் சீட்டு எண் வழங்கியவர்கள்', f.ht === 'no' && 'குரூப் 4 நுழைவுச் சீட்டு எண் வழங்காதவர்கள்', f.g === 'no' && 'குரூப் 4 விண்ணப்பிக்காதவர்கள்', f.qu && (f.qu === '-' ? 'கல்வித் தகுதி இல்லாதவர்கள்' : f.qu), f.g2 === 'yes' && 'குரூப் 2/2A விண்ணப்பித்தவர்கள்', f.g2 === 'no' && 'குரூப் 2/2A விண்ணப்பிக்காதவர்கள்'].filter(Boolean).join(' · ') || 'அனைவரும் / All';
   return (
@@ -57,31 +64,46 @@ export default async function Students({ searchParams }) {
           <button>காட்டு</button>
         </form>
         <p className="small"><b>{rows.length}</b> தேர்வர்கள்{noPhoto > 0 && <> · <span style={{ color: 'var(--bad)' }}>{noPhoto} பேருக்குப் புகைப்படம் இல்லை</span></>}</p>
-        <div className="row" style={{ marginBottom: 12 }}>
-          <AllPhotosExcel qs={qs} total={rows.length} name={`students_with_photos${f.d ? '_' + DISTRICT_EN[f.d].replace(/\W+/g, '') : ''}`} />
-          {parts > 1 && Array.from({ length: parts }, (_, i) => <a key={i} className="btn" href={`/api/admin/students?${qs}${qs ? '&' : ''}p=${i + 1}`}>📊 Excel பகுதி {i + 1} ({i * XLSX_PAGE + 1}–{Math.min(rows.length, (i + 1) * XLSX_PAGE)})</a>)}
-          <PrintButton label="📄 PDF (புகைப்படங்களுடன்)" />
-          <a className="btn alt" href="/api/admin/export?type=students">CSV (புகைப்படம் இன்றி)</a>
-        </div>
-        <details className="noprint" style={{ marginBottom: 12 }}>
+        {v ? (
+          <div className="row noprint" style={{ marginBottom: 12, gap: 8 }}>
+            <a className="btn alt" href={`?${qs}`}>← அனைத்துப் பகுதிகள்</a>
+            <b>பகுதி {v} / {parts} · வரிசை {range(v)}</b>
+            <a className="btn" href={`/api/admin/students?${qs}${qs ? '&' : ''}p=${v}`}>📊 Excel பதிவிறக்கு (புகைப்படங்களுடன்)</a>
+            <PrintButton label="📄 PDF பதிவிறக்கு (புகைப்படங்களுடன்)" />
+            {v > 1 && <a className="btn alt" href={partHref(v - 1)}>◀ பகுதி {v - 1}</a>}
+            {v < parts && <a className="btn alt" href={partHref(v + 1)}>பகுதி {v + 1} ▶</a>}
+          </div>
+        ) : (<>
+          <p className="small noprint" style={{ marginBottom: 6 }}>பகுதியைத் தொட்டால் அந்த 400 பேரின் பட்டியல் தனிப் பக்கத்தில் திறக்கும் – அங்கே <b>Excel</b> / <b>PDF</b> பதிவிறக்கலாம். (பெயர் / பதிவு எண் / கைபேசி மூலம் தேடினால் பொருந்தியவர்கள் இங்கேயே காட்டப்படுவர்.)</p>
+          <div className="row noprint" style={{ marginBottom: 12 }}>
+            {Array.from({ length: parts }, (_, i) => <a key={i} className="btn" href={partHref(i + 1)}>📂 பகுதி {i + 1} ({range(i + 1)})</a>)}
+          </div>
+          <div className="row noprint" style={{ marginBottom: 12 }}>
+            <AllPhotosExcel qs={qs} total={rows.length} name={`students_with_photos${f.d ? '_' + DISTRICT_EN[f.d].replace(/\W+/g, '') : ''}`} />
+            <a className="btn alt" href="/api/admin/export?type=students">CSV (புகைப்படம் இன்றி)</a>
+          </div>
+        </>)}
+        {!v && <details className="noprint" style={{ marginBottom: 12 }}>
           <summary><b>📥 விடுபட்ட விவரங்களை Excel மூலம் நிரப்பு / Fill missing details from Excel</b></summary>
           <p className="small">மேலே உள்ள Excel அல்லது CSV-யைப் பதிவிறக்கி, விடுபட்ட இடங்களை மட்டும் நிரப்பி (குரூப் 4 / குரூப் 2 விண்ணப்ப எண், நுழைவுச் சீட்டு எண், பெயர், மின்னஞ்சல், பிறந்த தேதி, மாவட்டம், பயிற்சி இடம்), அதே கோப்பை மொத்தமாகப் பதிவேற்றவும்.
             மாணவர் <b>பதிவு எண்</b> (இல்லையெனில் கைபேசி) மூலம் பொருத்தப்படும். <b>காலியாக உள்ள விவரங்கள் மட்டுமே சேர்க்கப்படும்</b> – ஏற்கனவே உள்ள விவரங்கள் மாறாது; வேறுபாடுகள் அறிக்கையில் காட்டப்படும். மற்ற நெடுவரிசைகள் கண்டுகொள்ளப்படாது.</p>
           <FillFromExcel />
-        </details>
+        </details>}
       </div>
-      <div className="tablewrap"><table>
+      {shown.length > 0 && <div className="tablewrap"><table>
         <thead><tr><th>#</th><th>புகைப்படம்</th><th>பதிவு எண்</th><th>பெயர்</th><th>கைபேசி</th><th>மின்னஞ்சல்</th><th>பிறந்த தேதி</th><th>பாலினம்</th><th>சமூகம்</th><th>மாவட்டம்</th><th>கல்வித் தகுதி</th><th>முன்னுரிமை</th><th>பயிற்சி இடம்</th><th>குரூப் 2/2A விண்ணப்ப எண்</th><th>குரூப் 2/2A நுழைவுச் சீட்டு எண்</th><th>குரூப் 4 விண்ணப்ப எண்</th><th>குரூப் 4 நுழைவுச் சீட்டு எண்</th><th>வகுப்பு பற்றி அறிந்த விதம்</th><th>படிக்கும் தேர்வுகள்</th><th>படிக்கும் இடம்</th><th>படிப்பு / அனுபவம்</th><th>பதிவு நாள்</th></tr></thead>
-        <tbody>{rows.map((r, i) => (
+        <tbody>{shown.map((r, i) => (
           <tr key={r.id}>
-            <td>{i + 1}</td>
+            <td>{base + i + 1}</td>
             <td>{r.has_photo ? <img className="thumb" loading="lazy" src={photoUrl(r.id, r.photo_v, true)} alt="" /> : <span className="muted small">—</span>}</td>
             <td>{r.reg_no}</td><td>{r.name}</td><td>{r.mobile}</td><td>{r.email}</td><td>{r.dob}</td><td>{GENDER_LABEL[r.gender] || ''}</td><td>{r.community}</td>
             <td>{r.district}{r.district_other ? ` – ${r.district_other}` : ''}</td><td>{r.qualification}</td>
             <td>{(r.priority || []).map((p) => (p === 'OTHER' ? `Other: ${r.priority_other || ''}` : PRIORITY_LABEL[p] || p)).join('; ')}</td><td>{VENUE_LABEL(r.coaching_venue)}</td><td>{r.g2_applied ? r.g2_app_no : r.g2_applied === false ? 'இல்லை' : '—'}</td><td>{r.g2_applied ? r.g2_hall_ticket || '—' : ''}</td><td>{r.g4_applied ? r.g4_app_no || '—' : r.g4_applied === false ? 'இல்லை' : <span className="muted" title="பிறகு தருகிறேன் அழுத்திய முறை">— ({r.g4_skips || 0}/5)</span>}</td><td>{r.g4_hall_ticket || (r.g4_applied ? <span className="muted">—</span> : '')}</td><td>{sourceText(r)}</td><td>{examsText(r)}</td><td>{r.study_place ? r.study_place.split(' / ')[0] : ''}</td><td style={{ whiteSpace: 'pre-wrap', minWidth: 200 }}>{r.study_note || ''}</td><td>{r.reg_at}</td>
           </tr>))}
         </tbody>
-      </table></div>
+      </table></div>}
+      {f.q && !v && rows.length > XLSX_PAGE && <p className="small muted">முதல் {XLSX_PAGE} பேர் மட்டும் காட்டப்படுகின்றனர் – தேடலைச் சுருக்கவும்.</p>}
+      {f.q && !v && !rows.length && <p className="muted">பொருந்தியவர்கள் இல்லை.</p>}
     </div>
   );
 }
